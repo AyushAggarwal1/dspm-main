@@ -1,0 +1,31 @@
+/*
+Copyright © 2023 CloudDefense.AI <communication@clouddefense.ai>
+*/
+package main
+
+import (
+	"os"
+
+	"github.com/spf13/cobra"
+)
+
+// rootCmd represents the base command when called without any subcommands
+var rootCmd = &cobra.Command{
+	Use:   "dbscanner",
+	Short: "A powerful tool for detecting secrets in your databases",
+	Long:  LONG_DESCRIPTION_DBSCANNER,
+	Run: func(cmd *cobra.Command, args []string) {
+		cmd.Help()
+	},
+}
+
+func Execute() {
+	err := rootCmd.Execute()
+	if err != nil {
+		os.Exit(1)
+	}
+}
+
+func init() {
+	rootCmd.AddCommand(runServer)
+}
