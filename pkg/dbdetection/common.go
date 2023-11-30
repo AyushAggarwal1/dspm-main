@@ -1,20 +1,35 @@
 package dbdetection
 
 import (
+	"os"
+
 	"github.com/shirou/gopsutil/v3/process"
 	log "github.com/sirupsen/logrus"
 )
 
-func DetectProcess(processName string) bool {
+func DetectRunningProcess(processName string) bool {
 	processes, err := process.Processes()
 	if err != nil {
-		log.Error("DetectPostgresUsingProcessName: " + err.Error())
+		log.Error("DetectProcess: " + err.Error())
 	} else {
 		for _, process := range processes {
 			name, _ := process.Name()
 			if name == processName {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func DetectRunningService(serviceName string)bool{
+	lookupPaths := []string{"/usr/lib/systemd/system/","/lib/systemd/system/"}
+	for _,path := range lookupPaths{
+		serviceFilePath := path+serviceName
+		if _,err := os.Stat(serviceFilePath);err==nil{
+			return true
+		}else{
+			continue
 		}
 	}
 	return false
