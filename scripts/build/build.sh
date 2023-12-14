@@ -14,6 +14,7 @@ VERBOSE=${VERBOSE:-}
 
 repo_path="github.com/clouddefenseai/dbscanner"
 main_package="github.com/clouddefenseai/dbscanner/cmd/dbscan"
+mongo_agent="github.com/clouddefenseai/dbscanner/cmd/agents/mongo"
 
 # Extract the go version
 go_version=$(go version | sed -e 's/^[^0-9.]*\([0-9.]*\).*/\1/')
@@ -42,6 +43,9 @@ if [ -n "$VERBOSE" ]; then
 fi
 
 GOBIN=$PWD go "${GO_CMD}" -o "${CWD}/bin/dbscanner" ${GO_FLAGS} -ldflags "${ldflags}" "${main_package}"
+
+echo ">>> Building agents..."
+GOBIN=$PWD go "${GO_CMD}" -o "${CWD}/bin/agents/mongo" ${GO_FLAGS} -ldflags "${ldflags}" "${mongo_agent}"
 
 echo "[*] Build Complete."
 exit 0

@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package protobuf;
+
+service MongoService{
+    rpc CreateMongoInstance (None) returns (MongoInstance); 
+    rpc DeleteMongoInstance (MongoInstance) returns (None);
+}
+
+message None{}
+message MongoInstance{
+    string username = 1;
+    string password = 2;
+}
