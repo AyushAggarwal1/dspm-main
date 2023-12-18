@@ -30,8 +30,11 @@ func init() {
 	rootCmd.AddCommand(runServer)
 	rootCmd.AddCommand(listDbsCmd)
 	rootCmd.AddCommand(listTablesCmd)
+	rootCmd.AddCommand(showPiiData)
+	rootCmd.AddCommand(detectDbs)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
+	
 	listTablesCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	listTablesCmd.Flags().StringP("dbname","","","Name of the database")
 }

@@ -1,6 +1,9 @@
 package main
 
 import (
+	// "fmt"
+	"os"
+
 	"github.com/clouddefenseai/dbscanner/core/database"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -26,7 +29,23 @@ var listDbsCmd = &cobra.Command{
 var listTablesCmd = &cobra.Command{
 	Use:"listtables",
 	Short: "List all the tables/collections in a database",
+	PreRun:func(cmd* cobra.Command,args[]string){
+		dbms,_ := cmd.Flags().GetString("dbms")
+		dbname,_ := cmd.Flags().GetString("dbname")
+		if dbms == ""{
+			log.Error("Valid dbms required (mongodb / mysql / postgresql)")
+			os.Exit(1)
+		}	
+		if dbname == ""{
+			log.Error("Database name cannot be empty")
+		}	
+	},
 	Run:func(cmd* cobra.Command,args[]string){
+		dbms,_ := cmd.Flags().GetString("dbms")
+		dbname,_ := cmd.Flags().GetString("dbname")
 
+		if dbms == "mongodb"{
+			database.MongoListCollections(dbname)
+		}
 	},
 }
