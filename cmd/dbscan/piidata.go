@@ -1,11 +1,37 @@
 package main
 
-import "github.com/spf13/cobra"
+import (
+	"os"
+
+	"github.com/clouddefenseai/dbscanner/core/database"
+	log "github.com/sirupsen/logrus"
+	"github.com/spf13/cobra"
+)
 
 var showPiiData = &cobra.Command{
 	Use:"showpiidata",
-	Short:"Dump all the PII data present in a database",
-	Run:func(cmd* cobra.Command,args[] string){
+	Short:"Find out all the PII data within a database and table",
+	PreRun:func(cmd* cobra.Command,args[]string){
+		dbms,_ := cmd.Flags().GetString("dbms")
+		dbname,_ := cmd.Flags().GetString("dbname")
 
+		if dbms == ""{
+			log.Error("Valid dbms required (mongodb/mysql.postgresql)")
+			os.Exit(1)
+		}
+		if dbname == ""{
+			log.Error("Database name is required")
+			os.Exit(1)
+		}
+	},
+	Run:func(cmd* cobra.Command,args[]string){
+		dbms,_ := cmd.Flags().GetString("dbms")
+		dbName,_ := cmd.Flags().GetString("dbname")
+
+		if dbms == "mongodb"{
+			database.ScanAllCollectionData(dbName)
+		}else{
+			log.Error("Invalid dbms. Available options are mongodb / mysql / postgresql")
+		}
 	},
 }
