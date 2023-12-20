@@ -2,9 +2,21 @@ package main
 
 import (
 	log "github.com/sirupsen/logrus"
+	"os"
 )
 
+var ConfigDir string
+
+func checkEnvVars() {
+	ConfigDir = os.Getenv("DBSCANNER_CONFIGDIR")
+	if ConfigDir == ""{
+		log.Error("Error! Environment variable DBSCANNER_CONFIGDIR not found")
+		os.Exit(1)
+	}
+}
+
 func init() {
+	checkEnvVars()
 
 	Formatter := new(log.TextFormatter)
 	Formatter.TimestampFormat = "02-01-2006 15:04:05"

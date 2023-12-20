@@ -1,0 +1,47 @@
+package scanner
+
+import (
+	"github.com/BurntSushi/toml"
+	log "github.com/sirupsen/logrus"
+	"os"
+)
+
+type DetectionRule struct {
+	Name        string
+	Description string
+	Regex       string
+	Keywords    []string
+}
+
+type Rules struct {
+	Rules []DetectionRule `toml:"rules"`
+}
+
+type ScannerConfig struct{
+	Samplesize int `toml:"samplesize"`
+}
+
+func ReadDetectionRules(path string)*Rules {
+	tomlData, err := os.ReadFile(path)
+	rules := new(Rules)
+	if err != nil {
+		log.Error(err.Error())
+		os.Exit(1)
+	}
+	if err = toml.Unmarshal(tomlData, rules); err != nil {
+		log.Error(err.Error())
+		os.Exit(1)
+	}
+	return rules
+}
+
+func ReadScannerConfig(path string)*ScannerConfig{
+	tomlData,err := os.ReadFile(path)
+	if err != nil{
+		log.Error(err.Error())
+		os.Exit(1)
+	}
+	config := new(ScannerConfig)
+	_,err = toml.Decode(string(tomlData),config)
+	return config
+}
