@@ -2,12 +2,18 @@ package database
 
 import (
 	"context"
+	"fmt"
+	// "fmt"
 	"os"
 	"path"
 
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
+	"github.com/clouddefenseai/dbscanner/pkg/utils"
+
+	// "github.com/clouddefenseai/dbscanner/pkg/utils"
 	log "github.com/sirupsen/logrus"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -46,9 +52,43 @@ func MongoListCollections(dbname string) {
 	log.Info(collections)
 }
 
+func convertToArray(arr primitive.A) []interface{} {
+	result := make([]interface{}, len(arr))
+
+	for i, v := range arr {
+		switch val := v.(type) {
+		case primitive.M:
+			result[i] = convertToMap(val) // Convert primitive.M to map[string]interface{} within the array
+		case primitive.A:
+			result[i] = convertToArray(val) // Convert nested primitive.A to []interface{} within the array
+		default:
+			result[i] = val
+		}
+	}
+
+	return result
+}
+
+func convertToMap(m primitive.M) map[string]interface{} {
+	result := make(map[string]interface{})
+
+	for key, value := range m {
+		switch v := value.(type) {
+		case primitive.M:
+			result[key] = convertToMap(v) // Recursively convert nested primitive.M to map[string]interface{}
+		case primitive.A:
+			result[key] = convertToArray(v) // Convert primitive.A to []interface{}
+		default:
+			result[key] = value
+		}
+	}
+
+	return result
+}
+
 func ScanAllCollectionData(dbName string) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
-	scannerConfigFile := path.Join(configDir,"scanner.toml")
+	scannerConfigFile := path.Join(configDir, "scanner.toml")
 	sampleSize := scanner.ReadScannerConfig(scannerConfigFile).Samplesize
 	log.Info(sampleSize)
 	log.Info("Scanning all the collections")
@@ -63,36 +103,34 @@ func ScanAllCollectionData(dbName string) {
 		for _, collectionName := range collectionNames {
 			log.Info("Scanning PII data for the collection " + collectionName)
 			coll := db.Collection(collectionName)
-			// opts := options.Find().SetProjection(bson.D{{"_id", 0}})
 			pipeline := []bson.M{
 				{
-					"$sample": bson.M{"size": 1},
+					"$sample": bson.M{"size": sampleSize},
+				},
+				{
+					"$project": bson.M{"_id": 0},
 				},
 			}
-			
-			cursor,err := coll.Aggregate(context.Background(),pipeline)
+
+			cursor, err := coll.Aggregate(context.Background(), pipeline)
 			defer cursor.Close(context.Background())
-			
-			if err != nil{
+
+			if err != nil {
 				log.Error(err.Error())
-			}else{
-				var results[] bson.M
-				if err := cursor.All(context.Background(),&results); err != nil{
+			} else {
+				var results []bson.M
+				if err := cursor.All(context.Background(), &results); err != nil {
 					log.Error(err.Error())
-				}else{
-					for _,doc := range results{
-						log.Info(doc)
+				} else {
+					for _, doc := range results {
+						resultMap := convertToMap(doc)
+						data := utils.GetAllKeysFromJSON(resultMap)
+						log.Info("......................................")
+						fmt.Printf("%T\n",data)
+						log.Info(data)
 					}
 				}
 			}
-			// data, _ := coll.Find(context.TODO(), bson.M{}, opts)
-			// var results []bson.M
-			// data.All(context.TODO(), &results)
-
-			// // result will be a map
-			// for _, result := range results {
-			// 	log.Info(result)
-			// }
 		}
 	}
 }
