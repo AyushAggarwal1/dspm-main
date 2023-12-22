@@ -1,5 +1,29 @@
 package piiscanner
 
-func DetectPiiData(data[] interface{}){
-	
+import (
+	"fmt"
+	"regexp"
+
+	"github.com/clouddefenseai/dbscanner/cmd/scanner"
+	log "github.com/sirupsen/logrus"
+)
+
+func RunRegexRule(item string,rule scanner.DetectionRule)bool{
+	re := regexp.MustCompile(rule.Regex)
+	return re.MatchString(item)
+}
+
+func DetectPiiData(data []interface{}, rules *scanner.Rules) {
+	allRules := rules.Rules
+	for _,rule := range allRules{
+		for _,item := range data{
+			itemString := fmt.Sprintf("%v",item)
+			matchStatus := RunRegexRule(itemString,rule)
+			
+			if matchStatus{
+				message := rule.Description + "-> "+itemString
+				log.Info(message)
+			}
+		}
+	}
 }

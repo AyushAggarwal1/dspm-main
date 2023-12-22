@@ -2,12 +2,12 @@ package database
 
 import (
 	"context"
-	"fmt"
 	// "fmt"
 	"os"
 	"path"
 
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
+	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
 	"github.com/clouddefenseai/dbscanner/pkg/utils"
 
 	// "github.com/clouddefenseai/dbscanner/pkg/utils"
@@ -90,7 +90,6 @@ func ScanAllCollectionData(dbName string) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	scannerConfigFile := path.Join(configDir, "scanner.toml")
 	sampleSize := scanner.ReadScannerConfig(scannerConfigFile).Samplesize
-	log.Info(sampleSize)
 	log.Info("Scanning all the collections")
 	client := connect()
 	defer disconnect(client)
@@ -125,9 +124,9 @@ func ScanAllCollectionData(dbName string) {
 					for _, doc := range results {
 						resultMap := convertToMap(doc)
 						data := utils.GetAllKeysFromJSON(resultMap)
-						log.Info("......................................")
-						fmt.Printf("%T\n",data)
-						log.Info(data)
+						path := path.Join(configDir,"rules.toml")
+						rules := scanner.ReadDetectionRules(path)
+						piiscanner.DetectPiiData(data,rules)
 					}
 				}
 			}

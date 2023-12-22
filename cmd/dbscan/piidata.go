@@ -2,9 +2,6 @@ package main
 
 import (
 	"os"
-	"path"
-
-	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/core/database"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -32,9 +29,6 @@ var showPiiData = &cobra.Command{
 
 		if dbms == "mongodb"{
 			log.Info("Loading scanner rules..")
-			rulesPath := path.Join(ConfigDir,"rules.toml")
-			rules := scanner.ReadDetectionRules(rulesPath)
-			log.Info(rules)
 			database.ScanAllCollectionData(dbName)
 		}else{
 			log.Error("Invalid dbms. Available options are mongodb / mysql / postgresql")
