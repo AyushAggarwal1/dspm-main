@@ -32,11 +32,16 @@ func init() {
 	rootCmd.AddCommand(listTablesCmd)
 	rootCmd.AddCommand(showPiiData)
 	rootCmd.AddCommand(detectDbs)
+	rootCmd.AddCommand(listSchemasCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	
 	listTablesCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	listTablesCmd.Flags().StringP("dbname","","","Name of the database")
+	listTablesCmd.Flags().StringP("schemaname","","","Name of the schema")
+
+	listSchemasCmd.Flags().StringP("dbms","","","Specify a database management system (mongodb/mysql/postgresql)")
+	listSchemasCmd.Flags().StringP("dbname","","","Name of the database")
 
 	showPiiData.Flags().StringP("dbms","d","","Specify a database management system (mongodb/mysql/postgresql)")
 	showPiiData.Flags().StringP("dbname","","","Name of the database")
