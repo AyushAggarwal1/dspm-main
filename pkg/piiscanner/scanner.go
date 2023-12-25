@@ -27,3 +27,14 @@ func DetectPiiData(data []interface{}, rules *scanner.Rules) {
 		}
 	}
 }
+
+func DetectPiiString(data string,rules* scanner.Rules)string{
+	allRules := rules.Rules
+	for _,rule := range allRules{
+		matchStatus := RunRegexRule(data,rule)
+		if matchStatus{
+			return rule.Description
+		}
+	}
+	return ""
+}

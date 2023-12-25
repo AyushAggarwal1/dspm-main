@@ -22,6 +22,7 @@ type ScannerConfig struct{
 	PostgreSqlUser string `toml:"postgresql_user"`
 	PostgreSqlPass string `toml:"postgresql_password"`
 	PostgreSqlPort int `toml:"postgresql_port"`
+	RowCounter int `toml:"rdbms_rowcounter"`
 }
 
 func ReadDetectionRules(path string)*Rules {

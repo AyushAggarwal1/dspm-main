@@ -46,4 +46,5 @@ func init() {
 	showPiiData.Flags().StringP("dbms","d","","Specify a database management system (mongodb/mysql/postgresql)")
 	showPiiData.Flags().StringP("dbname","","","Name of the database")
 	showPiiData.Flags().StringP("tablename","","","Name of the table/collection")
+	showPiiData.Flags().StringP("schemaname","","","Name of the schema")
 }

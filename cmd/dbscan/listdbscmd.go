@@ -1,9 +1,6 @@
 package main
 
 import (
-	// "fmt"
-	"os"
-
 	"github.com/clouddefenseai/dbscanner/core/database"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -53,20 +50,27 @@ var listTablesCmd = &cobra.Command{
 	PreRun: func(cmd *cobra.Command, args []string) {
 		dbms, _ := cmd.Flags().GetString("dbms")
 		dbname, _ := cmd.Flags().GetString("dbname")
+		schemaName,_ := cmd.Flags().GetString("schemaname")
 		if dbms == "" {
-			log.Error("Valid dbms required (mongodb / mysql / postgresql)")
-			os.Exit(1)
+			log.Fatal("Valid dbms required (mongodb / mysql / postgresql)")
+		}
+		if dbms != "mongodb"{
+			if schemaName == ""{
+				log.Fatal("Schema name cannot be empty")
+			}
 		}
 		if dbname == "" {
-			log.Error("Database name cannot be empty")
+			log.Fatal("Database name cannot be empty")
 		}
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		dbms, _ := cmd.Flags().GetString("dbms")
-		dbname, _ := cmd.Flags().GetString("dbname")
-
+		dbName, _ := cmd.Flags().GetString("dbname")
+		schemaName,_ := cmd.Flags().GetString("schemaname")
 		if dbms == "mongodb" {
-			database.MongoListCollections(dbname)
+			database.MongoListCollections(dbName)
+		}else if dbms == "postgresql"{
+			database.PostgresListTables(schemaName,dbName)
 		}
 	},
 }

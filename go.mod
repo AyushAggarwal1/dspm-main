@@ -4,6 +4,7 @@ go 1.21.4
 
 require (
 	github.com/BurntSushi/toml v1.3.2
+	github.com/go-sql-driver/mysql v1.7.1
 	github.com/gofiber/fiber/v2 v2.51.0
 	github.com/golang/protobuf v1.5.3
 	github.com/shirou/gopsutil/v3 v3.23.10

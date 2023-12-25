@@ -3,3 +3,4 @@ trailcounter = 5
 postgresql_user = "postgres"
 postgresql_password = "password"
 postgresql_port = 5432
+rdbms_rowcounter = 10
