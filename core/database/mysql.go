@@ -1,129 +1,110 @@
 package database
 
 import (
-	"database/sql"
 	"fmt"
 	"os"
 	"path"
 
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
 	log "github.com/sirupsen/logrus"
+	"gorm.io/driver/mysql"
+	"gorm.io/gorm"
 )
 
-var db *sql.DB
+func ConnectToMySQL(dbName string) *gorm.DB {
+	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+	scannerPath := path.Join(configDir, "scanner.toml")
+	config := scanner.ReadScannerConfig(scannerPath)
+	userName := config.MySQLUser
+	password := config.MySQLPass
+	host := config.MySQLHost
+	port := config.MySQLPort
+	var dsn string
 
-func connectMySQL() *sql.DB {
-	// Replace the connection parameters with your MySQL server details
-	// I have to find our what exactly is my server detail
-	dsn := "root:Ishaan@@10@tcp(localhost:3306)/"
-	db, err := sql.Open("mysql", dsn)
+	if dbName == "" {
+		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/?charset=utf8mb4&parseTime=True&loc=Local", userName, password, host, port)
+	} else {
+		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", userName, password, host, port, dbName)
+	}
+	
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return nil,err
 	}
 
-	err = db.Ping()
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	return db
+	return db, nil
 }
 
-func disconnectMySQL() {
-	if db != nil {
-		err := db.Close()
-		if err != nil {
-			log.Error(err)
-		}
+func DisconnectMySQL(db *gorm.DB) {
+	d, err := db.DB()
+	if err != nil {
+		log.Fatal(err.Error())
 	}
+	d.Close()
+}
+
+func MySQLListSchemas(dbName string) {
+	db := ConnectToMySQL(dbName)
+	defer DisconnectMySQL(db)
+	var schemaNames []string
+	db.Raw("SHOW DATABASES").Scan(&schemaNames)
+	log.Info(schemaNames)
+}
+
+func MySQLListTables(schemaName, dbName string) {
+	db := ConnectToMySQL(dbName)
+	defer DisconnectMySQL(db)
+	var tableNames []string
+	query := fmt.Sprintf("SHOW TABLES FROM `%s`", schemaName)
+	db.Raw(query).Scan(&tableNames)
+	log.Info(tableNames)
 }
 
 func MySQLListDatabases() {
-	db := connectMySQL()
-	defer disconnectMySQL()
-
-	rows, err := db.Query("SHOW DATABASES")
-	if err != nil {
-		log.Error(err)
-		return
-	}
-	defer rows.Close()
-
-	var dbName string
-	for rows.Next() {
-		err := rows.Scan(&dbName)
-		if err != nil {
-			log.Error(err)
-			continue
-		}
-		log.Info(dbName)
-	}
+	db := ConnectToMySQL("")
+	defer DisconnectMySQL(db)
+	var dbNames []string
+	db.Raw("SHOW DATABASES").Scan(&dbNames)
+	log.Info("Available databases: ", dbNames)
 }
 
-func MySQLListTables(dbName string) {
-	db := connectMySQL()
-	defer disconnectMySQL()
+func ScanAllMySQLTableData(dbName, schemaName string) {
+	var query string
+	db := ConnectToMySQL(dbName)
+	defer DisconnectMySQL(db)
+	var tableNames []string
+	query = fmt.Sprintf("SHOW TABLES FROM `%s`", schemaName)
+	db.Raw(query).Scan(&tableNames)
 
-	rows, err := db.Query(fmt.Sprintf("SHOW TABLES FROM %s", dbName))
-	if err != nil {
-		log.Error(err)
-		return
-	}
-	defer rows.Close()
-
-	var tableName string
-	for rows.Next() {
-		err := rows.Scan(&tableName)
-		if err != nil {
-			log.Error(err)
-			continue
-		}
-		log.Info(tableName)
-	}
-}
-
-func ScanAllTableData(dbName, tableName string) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
-	scannerConfigFile := path.Join(configDir, "scanner.toml")
-	sampleSize := scanner.ReadScannerConfig(scannerConfigFile).Samplesize
-	log.Info(sampleSize)
-	log.Info("Scanning all the data in table " + tableName)
+	rulesPath := path.Join(configDir, "rules.toml")
+	scannerPath := path.Join(configDir, "scanner.toml")
+	rules := scanner.ReadDetectionRules(rulesPath)
+	scannerConfig := scanner.ReadScannerConfig(scannerPath)
+	rowCounter := scannerConfig.RowCounter
 
-	db := connectMySQL()
-	defer disconnectMySQL()
-
-	rows, err := db.Query(fmt.Sprintf("SELECT * FROM %s.%s ORDER BY RAND() LIMIT %d", dbName, tableName, sampleSize))
-	if err != nil {
-		log.Error(err)
-		return
-	}
-	defer rows.Close()
-
-	// Assuming the table has columns col1, col2, col3, etc.
-	columns, err := rows.Columns()
-	if err != nil {
-		log.Error(err)
-		return
-	}
-
-	values := make([]interface{}, len(columns))
-	for i := range values {
-		values[i] = new(sql.RawBytes)
-	}
-
-	for rows.Next() {
-		err := rows.Scan(values...)
-		if err != nil {
-			log.Error(err)
-			continue
+	for _, tableName := range tableNames {
+		log.Warn("Scanning data for the table ", tableName)
+		var tableData []map[string]interface{}
+		query := fmt.Sprintf("SELECT * FROM `%s`.`%s` ORDER BY RAND() LIMIT %d", schemaName, tableName, rowCounter)
+		result := db.Raw(query).Scan(&tableData)
+		if result.Error != nil {
+			log.Error(result.Error)
+		} else {
+			for _, rowItems := range tableData {
+				for key, value := range rowItems {
+					valueStr := fmt.Sprintf("%v", value)
+					desc := piiscanner.DetectPiiString(valueStr, rules)
+					if desc != "" {
+						log.Info("----------------------------------------------------------")
+						message := fmt.Sprintf("In the column %s of %s.%s", key, schemaName, tableName)
+						log.Info(message)
+						log.Info(desc, " : ", value)
+						log.Info("----------------------------------------------------------")
+					}
+				}
+			}
 		}
-
-		rowData := make(map[string]interface{})
-		for i, col := range columns {
-			val := values[i].(*sql.RawBytes)
-			rowData[col] = string(*val)
-		}
-		log.Info(rowData)
 	}
 }
