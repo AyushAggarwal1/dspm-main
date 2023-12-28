@@ -112,6 +112,9 @@ func ScanAllCollectionData(dbName string) {
 			}
 
 			cursor, err := coll.Aggregate(context.Background(), pipeline)
+			if err != nil{
+				log.Error(err.Error())
+			}
 			defer cursor.Close(context.Background())
 
 			if err != nil {

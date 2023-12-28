@@ -1,8 +1,10 @@
 package main
 
 import (
-	log "github.com/sirupsen/logrus"
 	"os"
+
+	// "github.com/clouddefenseai/dbscanner/pkg/utils"
+	log "github.com/sirupsen/logrus"
 )
 
 var ConfigDir string
@@ -16,8 +18,10 @@ func checkEnvVars() {
 }
 
 func init() {
+	// if !utils.DetectRoot(){
+	// 	log.Fatal("dbscanner must be run as root")
+	// }
 	checkEnvVars()
-
 	Formatter := new(log.TextFormatter)
 	Formatter.TimestampFormat = "02-01-2006 15:04:05"
 	Formatter.FullTimestamp = true

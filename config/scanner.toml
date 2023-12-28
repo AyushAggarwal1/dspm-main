@@ -1,5 +1,5 @@
 samplesize = 5000
-trailcounter = 5
+sampling_counter = 5
 postgresql_user = "postgres"
 postgresql_password = "password"
 postgresql_port = 5432

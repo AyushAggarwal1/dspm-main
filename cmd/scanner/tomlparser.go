@@ -19,6 +19,7 @@ type Rules struct {
 
 type ScannerConfig struct{
 	Samplesize int `toml:"samplesize"`
+	SamplingCounter int `toml:"sampling_counter"`
 	PostgreSqlUser string `toml:"postgresql_user"`
 	PostgreSqlPass string `toml:"postgresql_password"`
 	PostgreSqlPort int `toml:"postgresql_port"`

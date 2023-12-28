@@ -32,3 +32,7 @@ func DetectPostgreSqlUsingSystemctl() bool {
 	}
 	return strings.Contains(string(output), "RUNNING")
 }
+
+func DetectPostgreSql()bool{
+	return (DetectPostgreSqlUsingSystemctl() || DetectPostgresUsingProcessName()|| DetectPostgresqlConfigPaths()||DetectPostgresqlService())
+}
