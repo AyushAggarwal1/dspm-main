@@ -8,7 +8,7 @@ sudo make install
 
 These commands will compile the source code and place the dbscanner binary at the required path.
 
-Running the Tool
+### Running the Tool
 Before running the tool, ensure you've set the environment variable `DBSCANNER_CONFIGDIR` to the directory containing the configuration files (`scanner.toml` and `rules.toml`). Then, execute the following command:
 
 ```bash
