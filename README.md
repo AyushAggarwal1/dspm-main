@@ -43,22 +43,27 @@ Feel free to adjust the values in the configuration file according to your speci
 ```bash
 dbscanner detectdbs
 ```
+![https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/listdbs.png?raw=true](https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/listdbs.png?raw=true)
 
 ```bash
 dbscanner showpiidata --dbms mysql --dbname classicmodels
 ```
+![https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/mysql1.png?raw=true](https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/mysql1.png?raw=true)
 
 ```bash
 dbscanner listdatabases --dbms mysql
 dbscanner listdatabases --dbms postgresql
 dbscanner listdatabases --dbms mongodb
 ```
+![https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/showdatabases.png?raw=true](https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/showdatabases.png?raw=true)
 
 ```bash
 dbscanner listtables --dbms mysql --dbname classicmodels
 dbscanner listtables --dbms postgresql --schemaname public --dbname dvdrental
 ```
+![https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/listtables.png?raw=true](https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/listtables.png?raw=true)
 
 ```bash
 dbscanner showpiidata --dbms postgresql --dbname dvdrental --schemaname public
 ```
+![https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/postgrespii.png?raw=true](https://github.com/CloudDefenseAI/DSPM/blob/master/assets/images/postgrespii.png?raw=true)
