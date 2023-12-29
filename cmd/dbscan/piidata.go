@@ -20,7 +20,7 @@ var showPiiData = &cobra.Command{
 		if dbname == ""{
 			log.Fatal("Database name is required")
 		}
-		if dbname != "mongodb"{
+		if dbname == "postgresql"{
 			if schemaName == ""{
 				log.Fatal("Schema name cannot be empty")
 			}
@@ -36,6 +36,8 @@ var showPiiData = &cobra.Command{
 			database.ScanAllCollectionData(dbName)
 		}else if dbms == "postgresql"{
 			database.ScanAllPostgreSqlTableData(dbName,schemaName)
+		}else if dbms == "mysql"{
+			database.ScanAllMySQLTableData(dbName)
 		}else{
 			log.Error("Invalid dbms. Available options are mongodb / mysql / postgresql")
 		}

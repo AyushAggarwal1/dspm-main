@@ -15,7 +15,10 @@ var listDbsCmd = &cobra.Command{
 			log.Info("Listing databases for mongodb")
 			database.MongoListDatabases()
 		} else if dbms == "mysql" {
+			log.Info("Listing databases for mysql")
+			database.MySqlListDatabases()
 		} else if dbms == "postgresql" {
+			log.Info("Listing databases for postgresql")
 			database.PostgresListDatabases()
 		} else {
 			log.Error("Invalid dbms. Available modes are mongodb, mysql, postgresql")
@@ -27,15 +30,15 @@ var listSchemasCmd = &cobra.Command{
 	Use:   "listschemas",
 	Short: "List schemas within a database",
 	PreRun: func(cmd *cobra.Command, args []string) {
-		dbms,_ := cmd.Flags().GetString("dbms")
-		if dbms == "postgresql"{
-			dbName,_ := cmd.Flags().GetString("dbname")
-			if dbName == ""{
+		dbms, _ := cmd.Flags().GetString("dbms")
+		if dbms == "postgresql" {
+			dbName, _ := cmd.Flags().GetString("dbname")
+			if dbName == "" {
 				log.Fatal("Error! --dbname field required")
-			}else{
+			} else {
 				database.PostgresListSchemas(dbName)
 			}
-		}else{
+		} else {
 			log.Fatal("Error! Provided dbms doesn't support schemas")
 		}
 	},
@@ -50,12 +53,12 @@ var listTablesCmd = &cobra.Command{
 	PreRun: func(cmd *cobra.Command, args []string) {
 		dbms, _ := cmd.Flags().GetString("dbms")
 		dbname, _ := cmd.Flags().GetString("dbname")
-		schemaName,_ := cmd.Flags().GetString("schemaname")
+		schemaName, _ := cmd.Flags().GetString("schemaname")
 		if dbms == "" {
 			log.Fatal("Valid dbms required (mongodb / mysql / postgresql)")
 		}
-		if dbms != "mongodb"{
-			if schemaName == ""{
+		if dbms == "postgresql" {
+			if schemaName == "" {
 				log.Fatal("Schema name cannot be empty")
 			}
 		}
@@ -66,11 +69,13 @@ var listTablesCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		dbms, _ := cmd.Flags().GetString("dbms")
 		dbName, _ := cmd.Flags().GetString("dbname")
-		schemaName,_ := cmd.Flags().GetString("schemaname")
+		schemaName, _ := cmd.Flags().GetString("schemaname")
 		if dbms == "mongodb" {
 			database.MongoListCollections(dbName)
-		}else if dbms == "postgresql"{
-			database.PostgresListTables(schemaName,dbName)
+		} else if dbms == "postgresql" {
+			database.PostgresListTables(schemaName, dbName)
+		} else if dbms == "mysql" {
+			database.MySQLListTables(dbName)
 		}
 	},
 }

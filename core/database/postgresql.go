@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path"
-
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
 	log "github.com/sirupsen/logrus"
