@@ -9,18 +9,17 @@ import (
 
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
-	// "github.com/clouddefenseai/dbscanner/pkg/piiscanner"
 	log "github.com/sirupsen/logrus"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-type PiiData struct{
-	TableName string
-	SchemaName string
+type PiiData struct {
+	TableName   string
+	SchemaName  string
 	Description string
-	ColumnName string
-	Value string
+	ColumnName  string
+	Value       string
 }
 
 func ConnectToPostgres(dbName string) *gorm.DB {
@@ -93,7 +92,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) {
 	scannerConfig := scanner.ReadScannerConfig(scannerPath)
 	rowCounter := scannerConfig.RowCounter
 	samplingCounter := scannerConfig.SamplingCounter
-	
+
 	for _, tableName := range tableNames {
 		log.Warn("Scanning data for the table ", tableName)
 		var tableData []map[string]interface{}
@@ -101,25 +100,25 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) {
 
 		dataMap := make(map[string]PiiData)
 
-		for i:=0;i<samplingCounter;i++{
+		for i := 0; i < samplingCounter; i++ {
 			result := db.Raw(query).Scan(&tableData)
-			if result.Error != nil{
+			if result.Error != nil {
 				log.Error(result.Error)
-			}else{
-				for _,rowItems := range tableData{
-					for key,value := range rowItems{
-						valueStr := fmt.Sprintf("%v",value)
-						matchingRule := piiscanner.DetectPiiString(valueStr,rules)
-						if matchingRule != nil{
-							keyValueStr := fmt.Sprintf("%s_%s",key,valueStr)
+			} else {
+				for _, rowItems := range tableData {
+					for key, value := range rowItems {
+						valueStr := fmt.Sprintf("%v", value)
+						matchingRule := piiscanner.DetectPiiString(valueStr, rules)
+						if matchingRule != nil {
+							keyValueStr := fmt.Sprintf("%s_%s", key, valueStr)
 							md5Sum := md5.Sum([]byte(keyValueStr))
 							md5Hash := hex.EncodeToString(md5Sum[:])
 							dataMap[md5Hash] = PiiData{
 								Description: matchingRule.Description,
-								TableName:tableName,
-								SchemaName:schemaName,
-								ColumnName: key,
-								Value:valueStr,
+								TableName:   tableName,
+								SchemaName:  schemaName,
+								ColumnName:  key,
+								Value:       valueStr,
 							}
 						}
 					}
@@ -127,31 +126,13 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) {
 			}
 		}
 
-		for _,piiData := range dataMap{
+		for _, piiData := range dataMap {
 			log.Info("----------------------------------------------------------")
 			message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
 			log.Info(message)
-			log.Info(piiData.Description," : ",piiData.Value)
+			log.Info(piiData.Description, " : ", piiData.Value)
 			log.Info("----------------------------------------------------------")
 		}
-		// query := fmt.Sprintf("SELECT * FROM %s.%s ORDER BY RANDOM() LIMIT %d", schemaName, tableName, rowCounter)
-		// result := db.Raw(query).Scan(&tableData)
-		// if result.Error != nil {
-		// 	log.Error(result.Error)
-		// } else {
-		// 	for _, rowItems := range tableData {
-		// 		for key, value := range rowItems {
-		// 			valueStr := fmt.Sprintf("%v", value)
-		// 			desc := piiscanner.DetectPiiString(valueStr, rules)
-		// 			if desc != "" {
-		// 				log.Info("----------------------------------------------------------")
-		// 				message := fmt.Sprintf("In the column %s of %s.%s", key, schemaName, tableName)
-		// 				log.Info(message)
-		// 				log.Info(desc," : ",value)
-		// 				log.Info("----------------------------------------------------------")
-		// 			}
-		// 		}
-		// 	}
-		// }
+		
 	}
 }
