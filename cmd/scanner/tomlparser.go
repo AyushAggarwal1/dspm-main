@@ -24,6 +24,10 @@ type ScannerConfig struct{
 	PostgreSqlPass string `toml:"postgresql_password"`
 	PostgreSqlPort int `toml:"postgresql_port"`
 	RowCounter int `toml:"rdbms_rowcounter"`
+	MySQLUser       string `toml:"mysql_user"`
+	MySQLPass       string `toml:"mysql_password"`
+	MySQLHost       string `toml:"mysql_host"`
+	MySQLPort       int    `toml:"mysql_port"`
 }
 
 func ReadDetectionRules(path string)*Rules {
