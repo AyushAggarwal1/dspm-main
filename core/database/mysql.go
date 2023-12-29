@@ -1,110 +1,178 @@
 package database
 
-// import (
-// 	"fmt"
-// 	"os"
-// 	"path"
+import (
+	"crypto/md5"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"log"
+	"os"
+	"path"
 
-// 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
-// 	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
-// 	log "github.com/sirupsen/logrus"
-// 	"gorm.io/driver/mysql"
-// 	"gorm.io/gorm"
-// )
+	"github.com/clouddefenseai/dbscanner/cmd/scanner"
+	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
+	_ "github.com/go-sql-driver/mysql"
+)
 
-// func ConnectToMySQL(dbName string) *gorm.DB {
-// 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
-// 	scannerPath := path.Join(configDir, "scanner.toml")
-// 	config := scanner.ReadScannerConfig(scannerPath)
-// 	userName := config.MySQLUser
-// 	password := config.MySQLPass
-// 	host := config.MySQLHost
-// 	port := config.MySQLPort
-// 	var dsn string
+func ConnectToMySQL(dbName string) (*sql.DB, error) {
+	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+	scannerPath := path.Join(configDir, "scanner.toml")
+	config := scanner.ReadScannerConfig(scannerPath)
 
-// 	if dbName == "" {
-// 		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/?charset=utf8mb4&parseTime=True&loc=Local", userName, password, host, port)
-// 	} else {
-// 		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", userName, password, host, port, dbName)
-// 	}
-	
-// 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
-// 	if err != nil {
-// 		return nil,err
-// 	}
+	db, err := sql.Open("mysql", fmt.Sprintf("%s:%s@tcp(%s:%d)/%s", config.MySQLUser, config.MySQLPass, config.MySQLHost, config.MySQLPort, dbName))
+	if err != nil {
+		log.Fatal(err)
+		return nil, err
+	}
 
-// 	return db, nil
-// }
+	return db, nil
+}
 
-// func DisconnectMySQL(db *gorm.DB) {
-// 	d, err := db.DB()
-// 	if err != nil {
-// 		log.Fatal(err.Error())
-// 	}
-// 	d.Close()
-// }
+func DisconnectMySQL(db *sql.DB) {
+	err := db.Close()
+	if err != nil {
+		log.Fatal(err)
+	}
+}
 
-// func MySQLListSchemas(dbName string) {
-// 	db := ConnectToMySQL(dbName)
-// 	defer DisconnectMySQL(db)
-// 	var schemaNames []string
-// 	db.Raw("SHOW DATABASES").Scan(&schemaNames)
-// 	log.Info(schemaNames)
-// }
+func MySQLListTables(dbName string) {
+	db, err := ConnectToMySQL(dbName)
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+	defer DisconnectMySQL(db)
 
-// func MySQLListTables(schemaName, dbName string) {
-// 	db := ConnectToMySQL(dbName)
-// 	defer DisconnectMySQL(db)
-// 	var tableNames []string
-// 	query := fmt.Sprintf("SHOW TABLES FROM `%s`", schemaName)
-// 	db.Raw(query).Scan(&tableNames)
-// 	log.Info(tableNames)
-// }
+	rows, err := db.Query("SHOW TABLES")
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+	defer rows.Close()
 
-// func MySQLListDatabases() {
-// 	db := ConnectToMySQL("")
-// 	defer DisconnectMySQL(db)
-// 	var dbNames []string
-// 	db.Raw("SHOW DATABASES").Scan(&dbNames)
-// 	log.Info("Available databases: ", dbNames)
-// }
+	var tableName string
+	var tableNames []string
+	for rows.Next() {
+		err := rows.Scan(&tableName)
+		if err != nil {
+			log.Fatal(err)
+			return
+		}
+		tableNames = append(tableNames, tableName)
+	}
 
-// func ScanAllMySQLTableData(dbName, schemaName string) {
-// 	var query string
-// 	db := ConnectToMySQL(dbName)
-// 	defer DisconnectMySQL(db)
-// 	var tableNames []string
-// 	query = fmt.Sprintf("SHOW TABLES FROM `%s`", schemaName)
-// 	db.Raw(query).Scan(&tableNames)
+	log.Println("Tables in database:", dbName, "are", tableNames)
+}
 
-// 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
-// 	rulesPath := path.Join(configDir, "rules.toml")
-// 	scannerPath := path.Join(configDir, "scanner.toml")
-// 	rules := scanner.ReadDetectionRules(rulesPath)
-// 	scannerConfig := scanner.ReadScannerConfig(scannerPath)
-// 	rowCounter := scannerConfig.RowCounter
+func ScanAllMySQLTableData(dbName, schemaName string) {
+	db, err := ConnectToMySQL(dbName)
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+	defer DisconnectMySQL(db)
 
-// 	for _, tableName := range tableNames {
-// 		log.Warn("Scanning data for the table ", tableName)
-// 		var tableData []map[string]interface{}
-// 		query := fmt.Sprintf("SELECT * FROM `%s`.`%s` ORDER BY RAND() LIMIT %d", schemaName, tableName, rowCounter)
-// 		result := db.Raw(query).Scan(&tableData)
-// 		if result.Error != nil {
-// 			log.Error(result.Error)
-// 		} else {
-// 			for _, rowItems := range tableData {
-// 				for key, value := range rowItems {
-// 					valueStr := fmt.Sprintf("%v", value)
-// 					desc := piiscanner.DetectPiiString(valueStr, rules)
-// 					if desc != "" {
-// 						log.Info("----------------------------------------------------------")
-// 						message := fmt.Sprintf("In the column %s of %s.%s", key, schemaName, tableName)
-// 						log.Info(message)
-// 						log.Info(desc, " : ", value)
-// 						log.Info("----------------------------------------------------------")
-// 					}
-// 				}
-// 			}
-// 		}
-// 	}
-// }
+	rows, err := db.Query(fmt.Sprintf("SHOW TABLES FROM `%s` LIKE '%s'", dbName, schemaName))
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+	defer rows.Close()
+
+	var tableName string
+	var tableNames []string
+	for rows.Next() {
+		err := rows.Scan(&tableName)
+		if err != nil {
+			log.Fatal(err)
+			return
+		}
+		tableNames = append(tableNames, tableName)
+	}
+
+	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+	rulesPath := path.Join(configDir, "rules.toml")
+	scannerPath := path.Join(configDir, "scanner.toml")
+	rules := scanner.ReadDetectionRules(rulesPath)
+	scannerConfig := scanner.ReadScannerConfig(scannerPath)
+	rowCounter := scannerConfig.RowCounter
+	samplingCounter := scannerConfig.SamplingCounter
+
+	for _, tableName := range tableNames {
+		log.Println("Scanning data for the table", tableName)
+		var tableData []map[string]interface{}
+		query := fmt.Sprintf("SELECT * FROM `%s`.`%s` ORDER BY RAND() LIMIT %d", schemaName, tableName, rowCounter)
+
+		dataMap := make(map[string]PiiData)
+
+		for i := 0; i < samplingCounter; i++ {
+			rows, err := db.Query(query)
+			if err != nil {
+				log.Fatal(err)
+				return
+			}
+			defer rows.Close()
+
+			columns, err := rows.Columns()
+			if err != nil {
+				log.Fatal(err)
+				return
+			}
+
+			values := make([]interface{}, len(columns))
+			valuePtrs := make([]interface{}, len(columns))
+
+			for i := range columns {
+				valuePtrs[i] = &values[i]
+			}
+
+			for rows.Next() {
+				err := rows.Scan(valuePtrs...)
+				if err != nil {
+					log.Fatal(err)
+					return
+				}
+
+				rowData := make(map[string]interface{})
+				for i, col := range columns {
+					val := values[i]
+					switch val := val.(type) {
+					case []byte:
+						rowData[col] = string(val)
+					default:
+						rowData[col] = val
+					}
+				}
+
+				tableData = append(tableData, rowData)
+			}
+
+			for _, rowItems := range tableData {
+				for key, value := range rowItems {
+					valueStr := fmt.Sprintf("%v", value)
+					matchingRule := piiscanner.DetectPiiString(valueStr, rules)
+					if matchingRule != nil {
+						keyValueStr := fmt.Sprintf("%s_%s", key, valueStr)
+						md5Sum := md5.Sum([]byte(keyValueStr))
+						md5Hash := hex.EncodeToString(md5Sum[:])
+						dataMap[md5Hash] = PiiData{
+							Description: matchingRule.Description,
+							TableName:   tableName,
+							SchemaName:  schemaName,
+							ColumnName:  key,
+							Value:       valueStr,
+						}
+					}
+				}
+			}
+		}
+
+		for _, piiData := range dataMap {
+			log.Println("----------------------------------------------------------")
+			message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
+			log.Println(message)
+			log.Println(piiData.Description, ":", piiData.Value)
+			log.Println("----------------------------------------------------------")
+		}
+	}
+}
