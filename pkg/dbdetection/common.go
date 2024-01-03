@@ -34,3 +34,21 @@ func DetectRunningService(serviceName string)bool{
 	}
 	return false
 }
+
+func DetectAllExistingDatabases()[]string{
+	var dbs []string
+	mysqlStatus := DetectMySql()
+	postgreSqlStatus := DetectPostgreSql()
+	mongodbStatus := DetectMongo()
+
+	if mysqlStatus{
+		dbs = append(dbs,"mysql")
+	}
+	if postgreSqlStatus{
+		dbs = append(dbs,"postgresql")
+	}
+	if mongodbStatus{
+		dbs = append(dbs,"mongodb")
+	}
+	return dbs
+}

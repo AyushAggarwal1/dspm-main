@@ -42,7 +42,7 @@ if [ -n "$VERBOSE" ]; then
   echo "Building with -ldflags $ldflags"
 fi
 
-GOBIN=$PWD go "${GO_CMD}" -o "${CWD}/bin/dbscanner" ${GO_FLAGS} -ldflags "${ldflags}" "${main_package}"
+GOBIN=$PWD CGO_ENABLED=0 go "${GO_CMD}" -o "${CWD}/bin/dbscanner" ${GO_FLAGS} -ldflags "${ldflags}" "${main_package}"
 
 echo ">>> Building agents..."
 GOBIN=$PWD go "${GO_CMD}" -o "${CWD}/bin/agents/mongo" ${GO_FLAGS} -ldflags "${ldflags}" "${mongo_agent}"

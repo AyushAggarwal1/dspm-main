@@ -51,12 +51,13 @@ func DisconnectPostgres(db *gorm.DB) {
 	d.Close()
 }
 
-func PostgresListSchemas(dbName string) {
+func PostgresListSchemas(dbName string)[]string {
 	db := ConnectToPostgres(dbName)
 	defer DisconnectPostgres(db)
 	var schemaNames []string
-	db.Raw("SELECT schema_name from information_schema.schemata").Scan(&schemaNames)
+	db.Raw("SELECT schema_name from information_schema.schemata WHERE schema_name NOT IN ('information_schema', 'pg_catalog','pg_toast')").Scan(&schemaNames)
 	log.Info(schemaNames)
+	return schemaNames
 }
 
 func PostgresListTables(schemaName, dbName string) {
@@ -68,12 +69,13 @@ func PostgresListTables(schemaName, dbName string) {
 	log.Info(tableNames)
 }
 
-func PostgresListDatabases() {
+func PostgresListDatabases()[]string {
 	db := ConnectToPostgres("")
 	defer DisconnectPostgres(db)
 	var dbNames []string
-	db.Raw("SELECT datname FROM pg_database WHERE datistemplate = false;").Scan(&dbNames)
+	db.Raw("SELECT datname FROM pg_database WHERE datistemplate = false AND datname != 'postgres';;").Scan(&dbNames)
 	log.Info("Available databases: ", dbNames)
+	return dbNames
 }
 
 func ScanAllPostgreSqlTableData(dbName, schemaName string) {

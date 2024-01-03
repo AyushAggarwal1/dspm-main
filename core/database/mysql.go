@@ -58,16 +58,18 @@ func MySQLListTables(dbName string) {
 	}
 }
 
-func MySqlListDatabases() {
+func MySqlListDatabases()[]string {
 	db := ConnectToMySQL("")
-	query := "SHOW DATABASES;"
+	query := "SHOW DATABASES WHERE `Database` NOT IN ('information_schema', 'performance_schema','sys','mysql');"
 	var databases []string
 	result := db.Raw(query).Scan(&databases)
+
 	if result.Error != nil {
 		log.Error(result.Error)
 	} else {
 		log.Info(databases)
 	}
+	return databases
 }
 
 func ScanAllMySQLTableData(dbName string) {

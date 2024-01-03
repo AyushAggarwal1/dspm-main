@@ -30,7 +30,7 @@ func disconnect(client *mongo.Client) {
 	client.Disconnect(context.Background())
 }
 
-func MongoListDatabases() {
+func MongoListDatabases()[]string {
 	client := connect()
 	defer disconnect(client)
 	databases, err := client.ListDatabaseNames(context.Background(), bson.D{{}})
@@ -39,6 +39,7 @@ func MongoListDatabases() {
 	} else {
 		log.Info(databases)
 	}
+	return databases
 }
 
 func MongoListCollections(dbname string) {

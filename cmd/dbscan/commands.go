@@ -33,6 +33,7 @@ func init() {
 	rootCmd.AddCommand(showPiiData)
 	rootCmd.AddCommand(detectDbs)
 	rootCmd.AddCommand(listSchemasCmd)
+	rootCmd.AddCommand(scanAllCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	
