@@ -78,13 +78,14 @@ func PostgresListDatabases()[]string {
 	return dbNames
 }
 
-func ScanAllPostgreSqlTableData(dbName, schemaName string) {
+func ScanAllPostgreSqlTableData(dbName, schemaName string)(interface{},error) {
 	var query string
 	db := ConnectToPostgres(dbName)
 	defer DisconnectPostgres(db)
 	var tableNames []string
 	query = fmt.Sprintf("SELECT table_name FROM information_schema.tables WHERE table_schema='%s'", schemaName)
 	db.Raw(query).Scan(&tableNames)
+	var allTableData[]TableData
 
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	rulesPath := path.Join(configDir, "rules.toml")
@@ -95,6 +96,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) {
 	samplingCounter := scannerConfig.SamplingCounter
 
 	for _, tableName := range tableNames {
+		currentTableData := make(TableData)
 		log.Warn("Scanning data for the table ", tableName)
 		var tableData []map[string]interface{}
 		query := fmt.Sprintf("SELECT * FROM %s.%s ORDER BY RANDOM() LIMIT %d", schemaName, tableName, rowCounter)
@@ -104,7 +106,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) {
 		for i := 0; i < samplingCounter; i++ {
 			result := db.Raw(query).Scan(&tableData)
 			if result.Error != nil {
-				log.Error(result.Error)
+				return nil,result.Error
 			} else {
 				for _, rowItems := range tableData {
 					for key, value := range rowItems {
@@ -127,13 +129,17 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) {
 			}
 		}
 
+		columnData := make(ColumnData)
 		for _, piiData := range dataMap {
 			log.Info("----------------------------------------------------------")
 			message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
 			log.Info(message)
 			log.Info(piiData.Description, " : ", piiData.Value)
 			log.Info("----------------------------------------------------------")
+			columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName],piiData.Value)
 		}
-		
+		currentTableData[tableName] = append(currentTableData[tableName],columnData)
+		allTableData = append(allTableData,currentTableData)
 	}
+	return allTableData,nil
 }

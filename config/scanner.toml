@@ -8,3 +8,4 @@ mysql_user = "shady"
 mysql_password = "password"
 mysql_host = "localhost"
 mysql_port = 3306
+target_dir = ["/"]

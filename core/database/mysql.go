@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path"
-
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
 	log "github.com/sirupsen/logrus"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
+
+
 
 func ConnectToMySQL(dbName string) *gorm.DB {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
@@ -72,13 +73,13 @@ func MySqlListDatabases()[]string {
 	return databases
 }
 
-func ScanAllMySQLTableData(dbName string) {
+func ScanAllMySQLTableData(dbName string)(interface{},error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	config := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
 	rdbmsRowCounter := config.RowCounter
 	samplingCounter := config.SamplingCounter
-
 	rules := scanner.ReadDetectionRules(path.Join(configDir, "rules.toml"))
+	var allTableData []TableData	
 
 	db := ConnectToMySQL(dbName)
 	defer DisconnectMySQL(db)
@@ -87,9 +88,10 @@ func ScanAllMySQLTableData(dbName string) {
 
 	result := db.Raw(query).Scan(&tableNames)
 	if result.Error != nil {
-		log.Error(result.Error)
+		return nil,result.Error
 	} else {
 		for _, tableName := range tableNames {
+			currentTableData := make(TableData)
 			log.Warn("Scanning data for ", dbName, ".", tableName)
 
 			var tableData []map[string]interface{}
@@ -100,8 +102,7 @@ func ScanAllMySQLTableData(dbName string) {
 				result := db.Raw(query).Scan(&tableData)
 
 				if result.Error != nil {
-					log.Error(result.Error)
-
+					return nil,result.Error
 				} else {
 					for _, rowItems := range tableData {
 						for key, value := range rowItems {
@@ -123,13 +124,24 @@ func ScanAllMySQLTableData(dbName string) {
 					}
 				}
 			}
+			columnData := make(ColumnData)
+			
 			for _,piiData := range(dataMap){
 				log.Info("----------------------------------------------------------")
 				message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
 				log.Info(message)
 				log.Info(piiData.Description, " : ", piiData.Value)
 				log.Info("----------------------------------------------------------")
+				columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
 			}
+			currentTableData[tableName] = append(currentTableData[tableName],columnData)
+			allTableData = append(allTableData, currentTableData)
 		}
 	}
+	return allTableData,nil
+}
+
+
+func DetectMySqlInVolume(volPath string){
+
 }

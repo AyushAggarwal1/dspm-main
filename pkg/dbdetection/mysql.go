@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	log "github.com/sirupsen/logrus"
 )
 
 func DetectMysqlUsingProcessName() bool {
@@ -31,6 +32,22 @@ func DetectMysqlUsingSystemctl() bool {
 		return false
 	}
 	return strings.Contains(string(output), "RUNNING")
+}
+
+func DetectBinaryInLookupDirs(binaryName string,lookupDirectories[]string)bool{
+	for _,dir := range lookupDirectories{
+		files,err := os.ReadDir(dir)
+		if err != nil{
+			log.Error(err)
+		}else{
+			for _,file := range files{
+				if file.Name() == binaryName{
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func DetectMySql() bool {

@@ -2,8 +2,7 @@ package main
 
 import (
 	"os"
-
-	// "github.com/clouddefenseai/dbscanner/pkg/utils"
+	"github.com/clouddefenseai/dbscanner/pkg/utils"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -18,9 +17,9 @@ func checkEnvVars() {
 }
 
 func init() {
-	// if !utils.DetectRoot(){
-	// 	log.Fatal("dbscanner must be run as root")
-	// }
+	if !utils.DetectRoot(){
+		log.Fatal("dbscanner must be run as root")
+	}
 	checkEnvVars()
 	Formatter := new(log.TextFormatter)
 	Formatter.TimestampFormat = "02-01-2006 15:04:05"

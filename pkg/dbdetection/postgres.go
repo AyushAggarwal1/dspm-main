@@ -1,8 +1,9 @@
 package dbdetection
 
 import (
-	"os/exec"
 	"os"
+	"os/exec"
+	"path"
 	"strings"
 )
 
@@ -24,6 +25,15 @@ func DetectPostgresqlConfigPaths() bool {
 	return false
 }
 
+func DetectPostgresqlConfigs(rootPath string)bool{
+	configFilePaths := []string{path.Join(rootPath,"/etc/postgresql"), path.Join(rootPath,"/usr/local/pgsql")}
+	for _, path := range configFilePaths {
+		if _, err := os.Stat(path); err == nil {
+			return true
+		}
+	}
+	return false
+}
 func DetectPostgreSqlUsingSystemctl() bool {
 	cmd := exec.Command("systemctl", "status", "postgresql")
 	output, err := cmd.Output()

@@ -34,6 +34,7 @@ func init() {
 	rootCmd.AddCommand(detectDbs)
 	rootCmd.AddCommand(listSchemasCmd)
 	rootCmd.AddCommand(scanAllCmd)
+	rootCmd.AddCommand(volumeScanCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	
@@ -48,4 +49,8 @@ func init() {
 	showPiiData.Flags().StringP("dbname","","","Name of the database")
 	showPiiData.Flags().StringP("tablename","","","Name of the table/collection")
 	showPiiData.Flags().StringP("schemaname","","","Name of the schema")
+
+	scanAllCmd.Flags().StringP("dbms","","","Specify a specific dbms to scan (mysql/mongodb/postgresql)")
+
+	volumeScanCmd.Flags().StringP("path","","","Path to the volume")
 }

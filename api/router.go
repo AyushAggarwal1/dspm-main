@@ -7,6 +7,10 @@ func InitFiberRouter()*fiber.App{
 	app := fiber.New()
 	
 	apiGroup := app.Group("/api")
-	apiGroup.Get("/detectdb",DetectDbs)
+
+	// The path must be base64 encoded
+	apiGroup.Get("/detectdbs/:path",DetectDbs)
+
+	apiGroup.Get("/scan/:dbms/:path",ScanForPiiData)
 	return app
 }

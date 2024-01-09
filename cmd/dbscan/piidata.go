@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"os"
+
 	"github.com/clouddefenseai/dbscanner/core/database"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -20,7 +23,7 @@ var showPiiData = &cobra.Command{
 		if dbname == ""{
 			log.Fatal("Database name is required")
 		}
-		if dbname == "postgresql"{
+		if dbms == "postgresql"{
 			if schemaName == ""{
 				log.Fatal("Schema name cannot be empty")
 			}
@@ -30,16 +33,30 @@ var showPiiData = &cobra.Command{
 		dbms,_ := cmd.Flags().GetString("dbms")
 		dbName,_ := cmd.Flags().GetString("dbname")
 		schemaName,_ := cmd.Flags().GetString("schemaname")
+		var result interface{}
+		var err error
 
 		if dbms == "mongodb"{
 			log.Info("Loading scanner rules..")
 			database.ScanAllCollectionData(dbName)
 		}else if dbms == "postgresql"{
-			database.ScanAllPostgreSqlTableData(dbName,schemaName)
+			result,err = database.ScanAllPostgreSqlTableData(dbName,schemaName)
+			if err != nil{
+				log.Fatal(err)
+			}
 		}else if dbms == "mysql"{
-			database.ScanAllMySQLTableData(dbName)
+			result,err = database.ScanAllMySQLTableData(dbName)
+			if err != nil{
+				log.Fatal(err)
+			}
 		}else{
-			log.Error("Invalid dbms. Available options are mongodb / mysql / postgresql")
+			log.Fatal("Invalid dbms. Available options are mongodb / mysql / postgresql")
+		}
+		jsonData,err := json.Marshal(result)
+		if err != nil{
+			log.Error(err)
+		}else{
+			os.WriteFile("/tmp/piidata.json",jsonData,0644)
 		}
 	},
 }
