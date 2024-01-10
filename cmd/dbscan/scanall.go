@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"os"
-
 	"github.com/clouddefenseai/dbscanner/core/database"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -29,12 +28,36 @@ var scanAllCmd = &cobra.Command{
 				result[dbName] = res
 			}
 		}else if dbms == "postgresql"{
-			
+			dbNames := database.PostgresListDatabases()
+			for _,dbName := range dbNames{
+				schemaNames := database.PostgresListSchemas(dbName)
+				schemaData := make(map[string]interface{})
+				for _,schemaName := range schemaNames{
+					res,err := database.ScanAllPostgreSqlTableData(dbName,schemaName)
+					if err != nil{
+						log.Fatal(err)
+					}
+					if len(res) != 0{
+						schemaData[schemaName] = res
+					}
+				}
+				result[dbName] = schemaData
+			}
 		}else if dbms == "mongodb"{
+			log.Info("Scanning mongodb")
+			dbNames := database.MongoListDatabases()
+			for _,dbName := range dbNames{
+				res,err := database.ScanAllCollectionData(dbName)
+				if err != nil{
+					log.Fatal(err)
+				}
+				if len(res)!=0{
+					result[dbName] = res
+				}
+			}
+		}else{
+			database.ScanAllDatabases()
 		}
-		// else{
-		// 	database.ScanAllDatabases()
-		// }
 		jsonData,err := json.Marshal(result)
 		if err != nil{
 			log.Fatal(err)

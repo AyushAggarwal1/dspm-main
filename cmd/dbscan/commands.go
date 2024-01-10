@@ -35,6 +35,7 @@ func init() {
 	rootCmd.AddCommand(listSchemasCmd)
 	rootCmd.AddCommand(scanAllCmd)
 	rootCmd.AddCommand(volumeScanCmd)
+	rootCmd.AddCommand(setupCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	

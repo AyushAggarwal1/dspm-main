@@ -13,8 +13,9 @@ func RunRegexRule(item string,rule scanner.DetectionRule)bool{
 	return re.MatchString(item)
 }
 
-func DetectPiiData(data []interface{}, rules *scanner.Rules) {
+func DetectPiiData(data []interface{}, rules *scanner.Rules) []string{
 	allRules := rules.Rules
+	var piiData []string
 	for _,rule := range allRules{
 		for _,item := range data{
 			itemString := fmt.Sprintf("%v",item)
@@ -22,10 +23,12 @@ func DetectPiiData(data []interface{}, rules *scanner.Rules) {
 			
 			if matchStatus{
 				message := rule.Description + "-> "+itemString
+				piiData = append(piiData,itemString)
 				log.Info(message)
 			}
 		}
 	}
+	return piiData
 }
 
 func DetectPiiString(data string,rules* scanner.Rules)*scanner.DetectionRule{

@@ -78,7 +78,7 @@ func PostgresListDatabases()[]string {
 	return dbNames
 }
 
-func ScanAllPostgreSqlTableData(dbName, schemaName string)(interface{},error) {
+func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
 	var query string
 	db := ConnectToPostgres(dbName)
 	defer DisconnectPostgres(db)
@@ -138,8 +138,12 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string)(interface{},error) {
 			log.Info("----------------------------------------------------------")
 			columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName],piiData.Value)
 		}
-		currentTableData[tableName] = append(currentTableData[tableName],columnData)
-		allTableData = append(allTableData,currentTableData)
+		if len(columnData)!=0{
+			currentTableData[tableName] = append(currentTableData[tableName],columnData)
+		}
+		if len(currentTableData)!=0{
+			allTableData = append(allTableData,currentTableData)
+		}
 	}
 	return allTableData,nil
 }

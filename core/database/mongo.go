@@ -30,10 +30,16 @@ func disconnect(client *mongo.Client) {
 	client.Disconnect(context.Background())
 }
 
-func MongoListDatabases()[]string {
+func MongoListDatabases() []string {
 	client := connect()
 	defer disconnect(client)
-	databases, err := client.ListDatabaseNames(context.Background(), bson.D{{}})
+	
+	filter := bson.D{
+		{"name", bson.D{
+			{"$not", primitive.Regex{Pattern: "^(admin|config|local|test)$", Options: "i"}},
+		}},
+	}
+	databases, err := client.ListDatabaseNames(context.Background(), filter)
 	if err != nil {
 		log.Error(err.Error())
 	} else {
@@ -87,7 +93,9 @@ func convertToMap(m primitive.M) map[string]interface{} {
 	return result
 }
 
-func ScanAllCollectionData(dbName string) {
+type CollectionData map[string][]string
+
+func ScanAllCollectionData(dbName string)(CollectionData,error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	scannerConfigFile := path.Join(configDir, "scanner.toml")
 	sampleSize := scanner.ReadScannerConfig(scannerConfigFile).Samplesize
@@ -96,11 +104,13 @@ func ScanAllCollectionData(dbName string) {
 	defer disconnect(client)
 	db := client.Database(dbName)
 	collectionNames, err := db.ListCollectionNames(context.TODO(), bson.D{})
+	collectionData := make(CollectionData)
 
 	if err != nil {
-		log.Error(err.Error())
+		return nil,err
 	} else {
 		for _, collectionName := range collectionNames {
+			
 			log.Info("Scanning PII data for the collection " + collectionName)
 			coll := db.Collection(collectionName)
 			pipeline := []bson.M{
@@ -114,26 +124,31 @@ func ScanAllCollectionData(dbName string) {
 
 			cursor, err := coll.Aggregate(context.Background(), pipeline)
 			if err != nil{
-				log.Error(err.Error())
+				return nil,err
 			}
 			defer cursor.Close(context.Background())
 
 			if err != nil {
-				log.Error(err.Error())
+				return nil,err
 			} else {
 				var results []bson.M
 				if err := cursor.All(context.Background(), &results); err != nil {
-					log.Error(err.Error())
+					return nil,err
 				} else {
 					for _, doc := range results {
 						resultMap := convertToMap(doc)
 						data := utils.GetAllKeysFromJSON(resultMap)
 						path := path.Join(configDir,"rules.toml")
 						rules := scanner.ReadDetectionRules(path)
-						piiscanner.DetectPiiData(data,rules)
+						piiStrings := piiscanner.DetectPiiData(data,rules)
+						if len(piiStrings) != 0{
+							collectionData[collectionName] = append(collectionData[collectionName], piiStrings...)
+						}
 					}
 				}
 			}
+			
 		}
 	}
+	return collectionData,nil
 }
