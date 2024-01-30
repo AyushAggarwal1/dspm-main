@@ -1,7 +1,9 @@
 package dbdetection
 
 func detectMongodService() bool {
-	return DetectRunningService("mongod.service")
+	newStats :=  DetectRunningService("mongod.service")
+	oldStats := DetectRunningService("mongodb.service")
+	return newStats || oldStats
 }
 
 func detectMongoUsingProcessName()bool{

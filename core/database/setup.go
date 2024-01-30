@@ -1,13 +1,21 @@
 package database
 
 import (
+	"bufio"
+	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
+	"path"
+	"regexp"
+	"strings"
+	"syscall"
 
+	"github.com/clouddefenseai/dbscanner/pkg/dbdetection"
 	log "github.com/sirupsen/logrus"
 )
 
-var MYSQL_CNF_FILES = []string{"/etc/my.cnf","/etc/mysql/my.cnf"}
+var MYSQL_CNF_FILES = []string{"/etc/my.cnf", "/etc/mysql/my.cnf","/etc/mysql/mysql.cnf"}
 
 func writeMySqlConf() bool {
 	for _, confFile := range MYSQL_CNF_FILES {
@@ -20,7 +28,7 @@ func writeMySqlConf() bool {
 				_, errWrite := file.WriteString(content)
 				if errWrite == nil {
 					return true
-				}else{
+				} else {
 					continue
 				}
 			} else {
@@ -31,23 +39,234 @@ func writeMySqlConf() bool {
 	return false
 }
 
-func setupMysql(){
+func setupMysql()error {
 	res := writeMySqlConf()
-	if res{
+	if res {
 		log.Info("Restarting mysql daemon")
-		cmd := exec.Command("service","mysql","restart")
+		cmd := exec.Command("service", "mysql", "restart")
 		err := cmd.Run()
-		if err != nil{
-			log.Error("Failed to restart mysql daemon")
-		}else{
+		if err != nil {
+			return err
+		} else {
 			log.Info("Restarted mysql daemon")
 		}
-	}else{
-		log.Error("Failed to setup mysql")
+	} else {
+		return fmt.Errorf("failed to setup mySQL")
 	}
+	return nil
 }
 
-func SetupDatabases()error{
-	setupMysql()
+func getPostgreSqlDefaultUser() (string, error) {
+	searchDir := "/etc/postgresql/"
+	fileInfo, err := os.Stat(searchDir)
+	if err != nil {
+		return "", err
+	}
+	uid := fileInfo.Sys().(*syscall.Stat_t).Uid
+	user, userErr := user.LookupId(fmt.Sprint(uid))
+	if userErr != nil {
+		return "", userErr
+	}
+	return user.Username, nil
+}
+
+func getPostgreSqlConfigDir() (string, error) {
+	searchDir := "/etc/postgresql/"
+	dir, err := os.Open(searchDir)
+	if err != nil {
+		return "", err
+	}
+	defer dir.Close()
+	fileInfos, err := dir.ReadDir(0)
+	if err != nil {
+		return "", err
+	}
+	for _, fileInfo := range fileInfos {
+		if len(fileInfo.Name()) > 0 {
+			filePath := path.Join(searchDir, fileInfo.Name())
+			return filePath, nil
+		}
+	}
+	return "", nil
+}
+
+func GetHBAFilePath(confPath string) (string, error) {
+	file, err := os.Open(confPath)
+	if err != nil {
+		return "", fmt.Errorf("error opening postgresql.conf: %w", err)
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := scanner.Text()
+		re := regexp.MustCompile(`^\s*hba_file\s*=\s*(.*)`)
+		matches := re.FindStringSubmatch(line)
+		if len(matches) > 1 {
+			return matches[1], nil
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("error reading postgresql.conf: %w", err)
+	}
+
+	return "", fmt.Errorf("hba_file property not found in postgresql.conf")
+}
+
+func getMongoDBPath(configFilePath string) (string, error) {
+	configFile, err := os.Open(configFilePath)
+	if err != nil {
+		return "", fmt.Errorf("error opening MongoDB configuration file: %v", err)
+	}
+	defer configFile.Close()
+
+	var dbPath string
+	scanner := bufio.NewScanner(configFile)
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.Contains(strings.ToLower(line), "dbpath") {
+			var parts[]string
+			parts = strings.SplitN(line, ":", 2)
+			if len(parts) == 1{
+				parts = strings.SplitN(line,"=",2)
+			}
+			// For older versions: dbpath=/var/lib/mongodb 
+			// For newer versions: dbpath:/var/lib/mongodb 
+			if len(parts) == 2 {
+				dbPath = strings.TrimSpace(parts[1])
+				break
+			}
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("error reading MongoDB configuration file: %v", err)
+	}
+
+	return dbPath, nil
+}
+
+func setupMongodb() error {
+	mongoConfigs := []string{"/etc/mongodb.conf","/etc/mongodb.conf"}
+	var mongoDbStoragePath string
+	var err error
+	for _,mongoConfig := range mongoConfigs{
+		_,err = os.Stat(mongoConfig)
+		if err != nil{
+			continue
+		}
+		mongoDbStoragePath, _ = getMongoDBPath(mongoConfig)
+		log.Info("mongo storage path ",mongoDbStoragePath)
+	}
+
+	if mongoDbStoragePath == ""{
+		return fmt.Errorf("failed to setup mongodb")
+	}
+
+    log.Info("Shutting down and restarting mongod daemon")
+
+    stopCmd := exec.Command("mongod", "--shutdown")
+    stopCmd.Run()
+
+    log.Info("Detected mongodb storage path at ", mongoDbStoragePath)
+
+    args := []string{"--dbpath", mongoDbStoragePath, "--noauth", "--port", "27017"}
+    startCmd := exec.Command("mongod", args...)
+    startCmd.Stdout = nil
+	startCmd.Stderr = nil
+
+    if err := startCmd.Start(); err != nil {
+        return err
+    }
+
+    return nil
+}
+
+func setupPostgreSql() (string, error) {
+	log.Info("Setting up PostgreSQL")
+	username, err := getPostgreSqlDefaultUser()
+	if err != nil {
+		return "", err
+	}
+	log.Info("Username: ", username)
+	configDir, err := getPostgreSqlConfigDir()
+	if err != nil {
+		return "", err
+	}
+	postgreSqlConf := path.Join(configDir, "main/postgresql.conf")
+	file, err := os.OpenFile(postgreSqlConf, os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	content := "\nhba_file = '/dbscanner_hba.conf'"
+	_, err = file.WriteString(content)
+	if err != nil {
+		return "", err
+	}
+	authConfOptions := `
+	local   all             all                                     trust
+	host    all             all             127.0.0.1/32            trust
+	host    all             all             ::1/128                 trust
+	`
+	hbaFile, err := os.OpenFile("/dbscanner_hba.conf", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		return "", err
+	}
+	defer hbaFile.Close()
+	_, err = hbaFile.WriteString(authConfOptions)
+	if err != nil {
+		return "", err
+	}
+	command := "chown"
+	args := []string{fmt.Sprintf("%s:%s", username, username), "/dbscanner_hba.conf"}
+	cmd := exec.Command(command, args...)
+	err = cmd.Run()
+	if err != nil {
+		return "", err
+	}
+
+	log.Info("Restarting postgresql daemon")
+	cmd = exec.Command("service","postgresql","stop")
+	err = cmd.Run()
+	if err != nil{
+		return "",err
+	}
+	cmd = exec.Command("service","postgresql","start")
+	err = cmd.Run()
+	if err != nil{
+		return "",err
+	}
+	return "", nil
+}
+
+func SetupDatabases() error {
+	dbs := dbdetection.DetectAllExistingDatabases()
+
+	for _,dbName := range dbs{
+		if dbName == "mysql"{
+			err := setupMysql()
+			if err != nil{
+				log.Error(err)
+			}else{
+				log.Info("Started MySQL daemon")
+			}
+		}else if dbName == "postgresql"{
+			_,err := setupPostgreSql()
+			if err != nil{
+				log.Error(err)
+			}else{
+				log.Info("Started PostgreSQL daemon")
+			}
+		}else if dbName == "mongodb"{
+			err := setupMongodb()
+			if err != nil{
+				log.Error(err)
+			}else{
+				log.Info("Started MongoDB daemon")
+			}
+		}
+	}
 	return nil
 }

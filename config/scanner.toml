@@ -1,7 +1,7 @@
 samplesize = 5000
 sampling_counter = 5
 postgresql_user = "postgres"
-postgresql_password = "password"
+postgresql_password = "1111"
 postgresql_port = 5432
 rdbms_rowcounter = 10
 mysql_user = "root"

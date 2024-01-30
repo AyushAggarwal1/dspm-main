@@ -16,20 +16,27 @@ import (
 
 
 func ConnectToMySQL(dbName string) *gorm.DB {
-	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
-	scannerPath := path.Join(configDir, "scanner.toml")
-	config := scanner.ReadScannerConfig(scannerPath)
+	// configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+	// scannerPath := path.Join(configDir, "scanner.toml")
+	// config := scanner.ReadScannerConfig(scannerPath)
 	var dsn string
 
-	username := config.MySQLUser
-	password := config.MySQLPass
-	port := config.MySQLPort
+	// username := config.MySQLUser
+	// password := config.MySQLPass
+	// port := config.MySQLPort
 
-	if dbName == "" {
-		dsn = fmt.Sprintf("%s:%s@tcp(127.0.0.1:%d)/?charset=utf8mb4&parseTime=True&loc=Local", username, password, port)
-	} else {
-		dsn = fmt.Sprintf("%s:%s@tcp(127.0.0.1:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", username, password, port, dbName)
+	// if dbName == "" {
+	// 	dsn = fmt.Sprintf("%s:%s@tcp(127.0.0.1:%d)/?charset=utf8mb4&parseTime=True&loc=Local", username, password, port)
+	// } else {
+	// 	dsn = fmt.Sprintf("%s:%s@tcp(127.0.0.1:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", username, password, port, dbName)
+	// }
+	
+	if dbName == ""{
+		dsn = "unix(/var/run/mysqld/mysqld.sock)/?charset=utf8mb4&parseTime=True&loc=Local"
+	}else{
+		dsn = fmt.Sprintf("unix(/var/run/mysqld/mysqld.sock)/%s?charset=utf8mb4&parseTime=True&loc=Local",dbName)
 	}
+	
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatal(err)

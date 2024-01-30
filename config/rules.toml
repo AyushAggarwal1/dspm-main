@@ -96,3 +96,9 @@ name = "date-time"
 description = "Discovered a potential date/time stamp"
 regex = '''\b\d{4}[-/]\d{2}[-/]\d{2}(?:T\s*\d{2}:\d{2}:\d{2}|\s+\d{2}:\d{2}:\d{2})\b'''
 keywords = ["date-time"]
+
+[[rules]]
+name = "url"
+description = "Discovered a URL"
+regex = '''(http|ftp|https):\/\/([\w_-]+(?:(?:\.[\w_-]+)+))([\w.,@?^=%&:\/~+#-]*[\w@?^=%&\/~+#-])'''
+keywords = ["url"]
