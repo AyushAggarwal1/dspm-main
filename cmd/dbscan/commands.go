@@ -36,6 +36,8 @@ func init() {
 	rootCmd.AddCommand(scanAllCmd)
 	rootCmd.AddCommand(volumeScanCmd)
 	rootCmd.AddCommand(setupCmd)
+	rootCmd.AddCommand(getK8sDbsCmd)
+	rootCmd.AddCommand(scanK8sCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	
@@ -52,6 +54,10 @@ func init() {
 	showPiiData.Flags().StringP("schemaname","","","Name of the schema")
 
 	scanAllCmd.Flags().StringP("dbms","","","Specify a specific dbms to scan (mysql/mongodb/postgresql)")
+
+	scanK8sCmd.Flags().StringP("configpath","","","Path to the kubeconfig file")
+
+	getK8sDbsCmd.Flags().StringP("configpath","","","Path to the kubeconfig file")
 
 	volumeScanCmd.Flags().StringP("path","","","Path to the volume")
 }

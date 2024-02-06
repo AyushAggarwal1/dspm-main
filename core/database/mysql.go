@@ -132,16 +132,29 @@ func ScanAllMySQLTableData(dbName string)(interface{},error) {
 				}
 			}
 			columnData := make(ColumnData)
-			
+
 			for _,piiData := range(dataMap){
+
+				
 				log.Info("----------------------------------------------------------")
 				message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
 				log.Info(message)
 				log.Info(piiData.Description, " : ", piiData.Value)
 				log.Info("----------------------------------------------------------")
 				columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
+
 			}
+
+			var mysqlDataHashmap map[string]interface{}
+				
+			mysqlDataHashmap["databaseType"] = "mysql"
+			mysqlDataHashmap["databaseName"] = dbName
+			mysqlDataHashmap["tableName"] = tableName
+			mysqlDataHashmap["piiData"] = columnData
+			// mysqlDataHashmap["version"] = ""
 			currentTableData[tableName] = append(currentTableData[tableName],columnData)
+
+
 			allTableData = append(allTableData, currentTableData)
 		}
 	}
