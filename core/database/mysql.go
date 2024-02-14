@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path"
+
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
+	"github.com/clouddefenseai/dbscanner/pkg/utils"
 	log "github.com/sirupsen/logrus"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -151,6 +153,10 @@ func ScanAllMySQLTableData(dbName string)(interface{},error) {
 			mysqlDataHashmap["databaseName"] = dbName
 			mysqlDataHashmap["tableName"] = tableName
 			mysqlDataHashmap["piiData"] = columnData
+
+
+			var postInfo utils.PostInfo
+			postInfo.Headers["request-secret"] = ""
 			// mysqlDataHashmap["version"] = ""
 			currentTableData[tableName] = append(currentTableData[tableName],columnData)
 
