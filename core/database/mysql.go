@@ -3,6 +3,7 @@ package database
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path"
@@ -136,31 +137,31 @@ func ScanAllMySQLTableData(dbName string)(interface{},error) {
 			columnData := make(ColumnData)
 
 			for _,piiData := range(dataMap){
-
-				
 				log.Info("----------------------------------------------------------")
 				message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
 				log.Info(message)
 				log.Info(piiData.Description, " : ", piiData.Value)
 				log.Info("----------------------------------------------------------")
 				columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
-
 			}
 
-			var mysqlDataHashmap map[string]interface{}
+			mysqlDataHashmap := make(map[string]interface{})
 				
 			mysqlDataHashmap["databaseType"] = "mysql"
 			mysqlDataHashmap["databaseName"] = dbName
 			mysqlDataHashmap["tableName"] = tableName
 			mysqlDataHashmap["piiData"] = columnData
+			mysqlDataHashmap["version"] = "8.0.36-0ubuntu0.23.10.1"
 
 
 			var postInfo utils.PostInfo
-			postInfo.Headers["request-secret"] = ""
-			// mysqlDataHashmap["version"] = ""
+			postInfo.Headers = make(map[string]string)
+			postInfo.Headers["request-secret"] = "abcd"
+			postInfo.Url = "http://127.0.0.1:8000/"
+			postInfo.RequestBody,_ = json.Marshal(mysqlDataHashmap)
+			postInfo.CreatePostRequest()
+			
 			currentTableData[tableName] = append(currentTableData[tableName],columnData)
-
-
 			allTableData = append(allTableData, currentTableData)
 		}
 	}

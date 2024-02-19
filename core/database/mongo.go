@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"encoding/json"
 	// "fmt"
 	"os"
 	"path"
@@ -147,7 +148,18 @@ func ScanAllCollectionData(dbName string)(CollectionData,error) {
 					}
 				}
 			}
-			
+			mongoDataHashmap := make(map[string]interface{})
+			mongoDataHashmap["databaseType"] = "mongodb"
+			mongoDataHashmap["databaseName"] = dbName
+			mongoDataHashmap["tableName"] = collectionName
+			mongoDataHashmap["piiData"] = collectionData[collectionName]
+			mongoDataHashmap["version"] = "mongo-test-version"
+			var postInfo utils.PostInfo
+			postInfo.Headers = make(map[string]string)
+			postInfo.Headers["request-secret"] = "abcd"
+			postInfo.Url = "http://127.0.0.1:8000/"
+			postInfo.RequestBody,_ = json.Marshal(mongoDataHashmap)
+			postInfo.CreatePostRequest()
 		}
 	}
 	return collectionData,nil

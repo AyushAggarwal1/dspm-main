@@ -3,11 +3,14 @@ package database
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path"
+
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
+	"github.com/clouddefenseai/dbscanner/pkg/utils"
 	log "github.com/sirupsen/logrus"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -144,6 +147,19 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
 		if len(currentTableData)!=0{
 			allTableData = append(allTableData,currentTableData)
 		}
+		postgreSqlDataHashmap := make(map[string]interface{})
+		postgreSqlDataHashmap["databaseType"] = "postgres"
+		postgreSqlDataHashmap["databaseName"] = dbName
+		postgreSqlDataHashmap["tableName"] = tableName
+		postgreSqlDataHashmap["schemaName"] = schemaName
+		postgreSqlDataHashmap["piiData"] = columnData
+		postgreSqlDataHashmap["version"] = "postgres-test-version"
+		var postInfo utils.PostInfo
+		postInfo.Headers = make(map[string]string)
+		postInfo.Headers["request-secret"] = "abcd"
+		postInfo.Url = "http://127.0.0.1:8000/"
+		postInfo.RequestBody,_ = json.Marshal(postgreSqlDataHashmap)
+		postInfo.CreatePostRequest()
 	}
 	return allTableData,nil
 }

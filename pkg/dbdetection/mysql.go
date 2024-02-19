@@ -8,7 +8,7 @@ import (
 )
 
 func DetectMysqlUsingProcessName() bool {
-	return DetectRunningProcess("mysqld")
+	return DetectRunningProcess("mysql")
 }
 
 func DetectMysqlService() bool {

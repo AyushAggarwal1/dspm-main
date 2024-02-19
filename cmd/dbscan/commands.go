@@ -48,6 +48,9 @@ func init() {
 	listSchemasCmd.Flags().StringP("dbms","","","Specify a database management system (mongodb/mysql/postgresql)")
 	listSchemasCmd.Flags().StringP("dbname","","","Name of the database")
 
+	setupCmd.Flags().StringP("request_secret","","","Request secret for sending post requests to the backend")
+	setupCmd.Flags().StringP("instance_scan_info_id","","","Instance scan info id for the current scan")
+
 	showPiiData.Flags().StringP("dbms","d","","Specify a database management system (mongodb/mysql/postgresql)")
 	showPiiData.Flags().StringP("dbname","","","Name of the database")
 	showPiiData.Flags().StringP("tablename","","","Name of the table/collection")
