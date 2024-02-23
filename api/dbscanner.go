@@ -29,9 +29,9 @@ func ScanForPiiData(c* fiber.Ctx)error{
 	dbms := c.Params("dbms")
 	allData := make(map[string]interface{})
 	if dbms == "mysql"{
-		dbs := database.MySqlListDatabases()
+		dbs := database.MySqlListDatabases(nil)
 		for _,dbName := range dbs{
-			result,err := database.ScanAllMySQLTableData(dbName)
+			result,err := database.ScanAllMySQLTableData(dbName,nil)
 			if err != nil{
 				return c.SendString(err.Error())
 			}

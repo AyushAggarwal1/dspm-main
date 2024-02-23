@@ -38,6 +38,7 @@ func init() {
 	rootCmd.AddCommand(setupCmd)
 	rootCmd.AddCommand(getK8sDbsCmd)
 	rootCmd.AddCommand(scanK8sCmd)
+	rootCmd.AddCommand(testCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	

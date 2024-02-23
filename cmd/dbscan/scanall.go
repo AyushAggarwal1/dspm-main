@@ -6,6 +6,7 @@ import (
 
 	"github.com/clouddefenseai/dbscanner/core/database"
 	"github.com/clouddefenseai/dbscanner/pkg/dbdetection"
+	"github.com/clouddefenseai/dbscanner/pkg/utils"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
@@ -24,9 +25,9 @@ var scanAllCmd = &cobra.Command{
 		dbms, _ := cmd.Flags().GetString("dbms")
 
 		if dbms == "mysql" {
-			dbNames = database.MySqlListDatabases()
+			dbNames = database.MySqlListDatabases(nil)
 			for _, dbName := range dbNames {
-				res, err := database.ScanAllMySQLTableData(dbName)
+				res, err := database.ScanAllMySQLTableData(dbName,nil)
 				if err != nil {
 					log.Fatal(err)
 				}
@@ -64,13 +65,30 @@ var scanAllCmd = &cobra.Command{
 			finalScanData := make(FinalScanData)
 			dbs := dbdetection.DetectAllExistingDatabases()
 			log.Info(dbs)
+			var postInfo utils.PostInfo
+			postInfo.Url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/setIsDatabasePresent"
+			postInfo.Headers = make(map[string]string)
+			postInfo.Headers["request-secret"] = "aaaa"
+			data := make(map[string]string)
+			if len(dbs)==0{
+				data["isThereADb"] = "false"
+			}else{
+				data["isThereADb"] = "true"
+			}
+			jsonData,err := json.Marshal(data)
+			if err != nil{
+				log.Fatal(err)
+			}
+			postInfo.RequestBody = jsonData
+			postInfo.CreatePostRequest()
+
 			for _, dbMs := range dbs {
 				if dbMs == "mysql" {
 					allresult := make(map[string]interface{})
 
-					dbNames = database.MySqlListDatabases()
+					dbNames = database.MySqlListDatabases(nil)
 					for _, dbName := range dbNames {
-						res, err := database.ScanAllMySQLTableData(dbName)
+						res, err := database.ScanAllMySQLTableData(dbName,nil)
 						if err != nil {
 							log.Fatal(err)
 						}
@@ -111,7 +129,7 @@ var scanAllCmd = &cobra.Command{
 					finalScanData["mongodb"] = allresult
 				}
 			}
-			jsonData,err := json.Marshal(finalScanData)
+			jsonData,err = json.Marshal(finalScanData)
 			if err != nil{
 				log.Fatal(err)
 			}

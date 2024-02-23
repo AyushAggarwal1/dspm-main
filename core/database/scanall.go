@@ -33,9 +33,9 @@ func ScanAllDatabases(){
 			}
 		}else if db == "mysql"{
 			log.Warn("Scanning mysql")
-			dbNames = MySqlListDatabases()
+			dbNames = MySqlListDatabases(nil)
 			for _,dbName := range dbNames{
-				ScanAllMySQLTableData(dbName)
+				ScanAllMySQLTableData(dbName,nil)
 			}
 		}else{
 			log.Warn(db," is not supported")

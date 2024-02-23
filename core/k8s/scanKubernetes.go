@@ -15,7 +15,6 @@ import (
 	log "github.com/sirupsen/logrus"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/scheme"
 	corev1client "k8s.io/client-go/kubernetes/typed/core/v1"
@@ -88,7 +87,7 @@ func CreatePostgreSqlPod(config *rest.Config, imageName string) error {
 	return nil
 }
 
-type pod struct {
+type UserPod struct {
 	Name          string
 	Namespace     string
 	ContainerName string
@@ -332,7 +331,7 @@ func recursiveTar(srcDir, srcFile localPath, destDir, destFile remotePath, tw *t
 	return nil
 }
 
-func (i *pod) copyToPod(srcPath string, destPath string) error {
+func (i *UserPod) CopyToPod(srcPath string, destPath string) error {
     restconfig, err, coreclient := InitRestClient()
 
     reader, writer := io.Pipe()
@@ -387,7 +386,7 @@ func (i *pod) copyToPod(srcPath string, destPath string) error {
     return nil
 }
 
-func (i *pod) Exec(cmd []string) error {
+func (i *UserPod) Exec(cmd []string) error {
 	kubeconfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
 		clientcmd.NewDefaultClientConfigLoadingRules(),
 		&clientcmd.ConfigOverrides{},
@@ -434,7 +433,7 @@ func (i *pod) Exec(cmd []string) error {
 	}
 	return nil
 }
-func checkDestinationIsDir(i *pod, destPath string) error {
+func checkDestinationIsDir(i *UserPod, destPath string) error {
     return i.Exec([]string{"test", "-d", destPath})
 }
 
@@ -522,13 +521,14 @@ func (metadata *InnerPodCommandMetadata)RunCommandWithinPod()error{
 			Stdin:     false,
 			Stdout:    true,
 			Stderr:    true,
-			TTY:       false,
+			TTY:       true,
 		}, scheme.ParameterCodec,
 	)
 	executor, err := remotecommand.NewSPDYExecutor(metadata.Config, "POST", req.URL())
 	if err != nil{
 		return err
 	}
+
 
 	err = executor.StreamWithContext(context.Background(), remotecommand.StreamOptions{
 		Stderr: os.Stderr,
@@ -541,101 +541,7 @@ func (metadata *InnerPodCommandMetadata)RunCommandWithinPod()error{
 }
 
 
-func CreateMysqlDebugPod(config *rest.Config, imageName string) error {
 
-	clientset, err := kubernetes.NewForConfig(config)
-	namespaceName := "default"
-	podName := "mysql-debug-pod"
-	if err != nil {
-	    return err
-	}
-
-	// Define the pod spec
-	newPod := &v1.Pod{
-	    ObjectMeta: metav1.ObjectMeta{
-	        Name:   podName   ,
-	        Namespace: namespaceName,
-	    },
-	    Spec: v1.PodSpec{
-	        Containers: []v1.Container{
-	            {
-	                Name:  "mysql-debug-container",
-	                Image: imageName,
-	                Env: []v1.EnvVar{
-	                    {
-	                        Name:  "MYSQL_ROOT_PASSWORD",
-	                        Value: "cd-debug-pass",
-	                    },
-	                },
-
-	            },
-	        },
-
-	    },
-
-	}
-
-	_, err = clientset.CoreV1().Pods(namespaceName).Create(context.Background(), newPod, metav1.CreateOptions{})
-	if err != nil {
-	    return err
-	}
-
-	waitForPodRunning(clientset,namespaceName,podName)
-	log.Info("Started pod ",podName," in the namespace ",namespaceName)
-
-	currentPod := pod{
-		Name:"mysql-debug-pod",
-		Namespace:"default",
-		ContainerName:"mysql-debug-container",
-	}
-	err = currentPod.copyToPod("/tmp/mysql.dump","/tmp/backup.sql")
-	if err != nil{
-		return err
-	}
-	log.Info("Successfully copied the file to the pod at /tmp/backup.sql")
-
-	// command := []string{"mysqldump", "--password=" + "cd-debug-pass", "<","/tmp/backup.sql"}
-	
-	// podCommandMetadata := InnerPodCommandMetadata{
-	// 	ContainerName:"mysql-debug-container",
-	// 	PodName:"mysql-debug-pod",
-	// 	Namespace:"default",
-	// 	Client:clientset,
-	// 	Config:config,
-	// 	Command:command,
-	// }
-	service := &v1.Service{
-        ObjectMeta: metav1.ObjectMeta{
-            Name: "mysql-debug-service",
-        },
-        Spec: v1.ServiceSpec{
-            Selector: map[string]string{
-                "app": "mysql-debug-pod",
-            },
-            Ports: []v1.ServicePort{
-                {
-                    Protocol:   v1.ProtocolTCP,
-                    Port:       3306,
-                    TargetPort: intstr.FromInt(3306),
-					NodePort: 32000,
-                },
-            },
-            Type: v1.ServiceTypeNodePort, 
-        },
-    }
-
-	_, err = clientset.CoreV1().Services("default").Create(context.Background(), service, metav1.CreateOptions{})
-	if err != nil{
-		return err
-	}
-	log.Info("Created service for exposing mysql-debug-pod")
-	// err = podCommandMetadata.RunCommandWithinPod()
-	// if err != nil{
-	// 	log.Error("Command executor: ",err)
-	// }
-
-	return nil
-}
 
 func GetDatabases(kubeconfigPath string) (map[string]bool, error) {
 	client, err := k8s.CreateClient(kubeconfigPath)
@@ -683,10 +589,12 @@ func StartKubernetesScan(kubeconfigPath string) error {
 		return err
 	}
 
+	log.Info("Reading namespaces..")
 	namespaces, err := k8s.GetNamespaces(client)
 	if err != nil {
 		return err
 	}
+	log.Info("Reading pod metadata")
 	for _, namespace := range namespaces {
 		pods, err := k8s.GetPods(client, namespace)
 		if err != nil {

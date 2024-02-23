@@ -45,7 +45,7 @@ var showPiiData = &cobra.Command{
 				log.Fatal(err)
 			}
 		}else if dbms == "mysql"{
-			result,err = database.ScanAllMySQLTableData(dbName)
+			result,err = database.ScanAllMySQLTableData(dbName,nil)
 			if err != nil{
 				log.Fatal(err)
 			}

@@ -16,7 +16,7 @@ var listDbsCmd = &cobra.Command{
 			database.MongoListDatabases()
 		} else if dbms == "mysql" {
 			log.Info("Listing databases for mysql")
-			database.MySqlListDatabases()
+			database.MySqlListDatabases(nil)
 		} else if dbms == "postgresql" {
 			log.Info("Listing databases for postgresql")
 			database.PostgresListDatabases()

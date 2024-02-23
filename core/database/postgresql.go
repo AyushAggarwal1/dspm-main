@@ -11,6 +11,8 @@ import (
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/pkg/piiscanner"
 	"github.com/clouddefenseai/dbscanner/pkg/utils"
+
+	// "github.com/clouddefenseai/dbscanner/pkg/utils"
 	log "github.com/sirupsen/logrus"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -99,7 +101,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
 	samplingCounter := scannerConfig.SamplingCounter
 
 	for _, tableName := range tableNames {
-		currentTableData := make(TableData)
+		// currentTableData := make(TableData)
 		log.Warn("Scanning data for the table ", tableName)
 		var tableData []map[string]interface{}
 		query := fmt.Sprintf("SELECT * FROM %s.%s ORDER BY RANDOM() LIMIT %d", schemaName, tableName, rowCounter)
@@ -139,27 +141,55 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
 			log.Info(message)
 			log.Info(piiData.Description, " : ", piiData.Value)
 			log.Info("----------------------------------------------------------")
-			columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName],piiData.Value)
+			if len(piiData.Value)!=0{
+				columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName],piiData.Value)
+			}
 		}
-		if len(columnData)!=0{
-			currentTableData[tableName] = append(currentTableData[tableName],columnData)
+		if len(columnData) == 0{
+			log.Info("Didn't find anything in column data")
+			continue
 		}
-		if len(currentTableData)!=0{
-			allTableData = append(allTableData,currentTableData)
-		}
+		// if len(columnData)!=0{
+		// 	currentTableData[tableName] = append(currentTableData[tableName],columnData)
+		// }
+		// if len(currentTableData)!=0{
+		// 	allTableData = append(allTableData,currentTableData)
+		// }
 		postgreSqlDataHashmap := make(map[string]interface{})
-		postgreSqlDataHashmap["databaseType"] = "postgres"
+		postgreSqlDataHashmap["databaseType"] = "postgresql"
 		postgreSqlDataHashmap["databaseName"] = dbName
 		postgreSqlDataHashmap["tableName"] = tableName
 		postgreSqlDataHashmap["schemaName"] = schemaName
 		postgreSqlDataHashmap["piiData"] = columnData
-		postgreSqlDataHashmap["version"] = "postgres-test-version"
+		postgreSqlDataHashmap["databaseServerVersion"] = "16.1"
+		x,err := json.Marshal(postgreSqlDataHashmap)
+		if err != nil{
+			log.Error(err)
+		}
+		fmt.Println(string(x))
 		var postInfo utils.PostInfo
 		postInfo.Headers = make(map[string]string)
-		postInfo.Headers["request-secret"] = "abcd"
-		postInfo.Url = "http://127.0.0.1:8000/"
+		// postInfo.Headers["request-secret"] = "abcd"
+		postInfo.Headers["instanceScanInfoId"] = "a77cb441-06aa-46da-8b73-3acb067934e5"
+		postInfo.Url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult"
 		postInfo.RequestBody,_ = json.Marshal(postgreSqlDataHashmap)
-		postInfo.CreatePostRequest()
+		resp,err := postInfo.CreatePostRequest()
+		if err != nil{
+			log.Error(err)
+			continue
+		}
+		defer resp.Body.Close()
+		var data []byte
+		// _,err = resp.Body.Read(data)
+		if err != nil{
+			log.Error(err)
+		}else{
+			fmt.Println(string(data))
+			fmt.Println(resp.Status)
+			log.Info("Created post request")
+		}
+		os.Exit(1)
+
 	}
 	return allTableData,nil
 }

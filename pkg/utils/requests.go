@@ -19,12 +19,11 @@ func (postInfo* PostInfo)CreatePostRequest()(*http.Response,error){
 	}
 	for key,value := range postInfo.Headers{
 		req.Header.Set(key,value)
-		req.Header.Set("Content-Type","application/json")
 	}
+	req.Header.Set("Content-Type","application/json")
 	resp,err := client.Do(req)
 	if err != nil{
 		return nil,err
 	}
-	defer resp.Body.Close()
 	return resp,nil
 }

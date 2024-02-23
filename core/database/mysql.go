@@ -16,7 +16,30 @@ import (
 	"gorm.io/gorm"
 )
 
+type MySqlCreds struct {
+	Username string
+	Password string
+	Dbname   string
+	Ip       string
+	Port     int32
+}
 
+func ConnectToMysqlUsingCreds(creds *MySqlCreds) *gorm.DB {
+	log.Info("Connecting to mysql pod")
+	var dsn string
+	if creds.Dbname == "" {
+		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/?charset=utf8mb4&parseTime=True&loc=Local", creds.Username, creds.Password,creds.Ip, creds.Port)
+
+	} else {
+		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", creds.Username, creds.Password,creds.Ip, creds.Port, creds.Dbname)
+	}
+	log.Info("Generated dsn: ",dsn)
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	return db
+}
 
 func ConnectToMySQL(dbName string) *gorm.DB {
 	// configDir := os.Getenv("DBSCANNER_CONFIGDIR")
@@ -33,13 +56,13 @@ func ConnectToMySQL(dbName string) *gorm.DB {
 	// } else {
 	// 	dsn = fmt.Sprintf("%s:%s@tcp(127.0.0.1:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", username, password, port, dbName)
 	// }
-	
-	if dbName == ""{
+
+	if dbName == "" {
 		dsn = "unix(/var/run/mysqld/mysqld.sock)/?charset=utf8mb4&parseTime=True&loc=Local"
-	}else{
-		dsn = fmt.Sprintf("unix(/var/run/mysqld/mysqld.sock)/%s?charset=utf8mb4&parseTime=True&loc=Local",dbName)
+	} else {
+		dsn = fmt.Sprintf("unix(/var/run/mysqld/mysqld.sock)/%s?charset=utf8mb4&parseTime=True&loc=Local", dbName)
 	}
-	
+
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatal(err)
@@ -69,8 +92,33 @@ func MySQLListTables(dbName string) {
 	}
 }
 
-func MySqlListDatabases()[]string {
-	db := ConnectToMySQL("")
+func LoadBackup(creds* MySqlCreds,backupPath string)error{
+	// var db* gorm.DB
+	// if creds == nil{
+	// 	db = ConnectToMySQL("")
+	// }else{
+	// 	db = ConnectToMysqlUsingCreds(creds)
+	// }
+	// log.Info("Connected to MySQL")
+	// defer DisconnectMySQL(db)
+	// backupSql,err := os.ReadFile(backupPath)
+	// if err != nil{
+	// 	return err
+	// }
+	
+	// return res.Error
+	return nil
+}
+
+func MySqlListDatabases(creds *MySqlCreds) []string {
+	var db *gorm.DB
+	if creds == nil {
+		db = ConnectToMySQL("")
+	} else {
+		db = ConnectToMysqlUsingCreds(creds)
+	}
+	log.Info("Connected to MySQL")
+	defer DisconnectMySQL(db)
 	query := "SHOW DATABASES WHERE `Database` NOT IN ('information_schema', 'performance_schema','sys','mysql');"
 	var databases []string
 	result := db.Raw(query).Scan(&databases)
@@ -83,22 +131,28 @@ func MySqlListDatabases()[]string {
 	return databases
 }
 
-func ScanAllMySQLTableData(dbName string)(interface{},error) {
+func ScanAllMySQLTableData(dbName string, creds *MySqlCreds) (interface{}, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	config := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
 	rdbmsRowCounter := config.RowCounter
 	samplingCounter := config.SamplingCounter
 	rules := scanner.ReadDetectionRules(path.Join(configDir, "rules.toml"))
-	var allTableData []TableData	
+	var allTableData []TableData
+	var db *gorm.DB
 
-	db := ConnectToMySQL(dbName)
-	defer DisconnectMySQL(db)
+	if creds == nil {
+		db = ConnectToMySQL(dbName)
+		defer DisconnectMySQL(db)
+	} else {
+		db = ConnectToMysqlUsingCreds(creds)
+		defer DisconnectMySQL(db)
+	}
 	var tableNames []string
 	query := "SHOW TABLES;"
 
 	result := db.Raw(query).Scan(&tableNames)
 	if result.Error != nil {
-		return nil,result.Error
+		return nil, result.Error
 	} else {
 		for _, tableName := range tableNames {
 			currentTableData := make(TableData)
@@ -112,7 +166,7 @@ func ScanAllMySQLTableData(dbName string)(interface{},error) {
 				result := db.Raw(query).Scan(&tableData)
 
 				if result.Error != nil {
-					return nil,result.Error
+					return nil, result.Error
 				} else {
 					for _, rowItems := range tableData {
 						for key, value := range rowItems {
@@ -136,39 +190,45 @@ func ScanAllMySQLTableData(dbName string)(interface{},error) {
 			}
 			columnData := make(ColumnData)
 
-			for _,piiData := range(dataMap){
+			for _, piiData := range dataMap {
 				log.Info("----------------------------------------------------------")
 				message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
 				log.Info(message)
 				log.Info(piiData.Description, " : ", piiData.Value)
 				log.Info("----------------------------------------------------------")
-				columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
+				if len(piiData.Value) != 0{
+					columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
+				}
 			}
 
 			mysqlDataHashmap := make(map[string]interface{})
-				
+
 			mysqlDataHashmap["databaseType"] = "mysql"
 			mysqlDataHashmap["databaseName"] = dbName
 			mysqlDataHashmap["tableName"] = tableName
 			mysqlDataHashmap["piiData"] = columnData
-			mysqlDataHashmap["version"] = "8.0.36-0ubuntu0.23.10.1"
-
+			mysqlDataHashmap["databaseServerVersion"] = "8.0.36-0ubuntu0.23.10.1"
+			
+			currentTableData[tableName] = append(currentTableData[tableName], columnData)
+			allTableData = append(allTableData, currentTableData)
 
 			var postInfo utils.PostInfo
 			postInfo.Headers = make(map[string]string)
 			postInfo.Headers["request-secret"] = "abcd"
-			postInfo.Url = "http://127.0.0.1:8000/"
-			postInfo.RequestBody,_ = json.Marshal(mysqlDataHashmap)
-			postInfo.CreatePostRequest()
-			
-			currentTableData[tableName] = append(currentTableData[tableName],columnData)
-			allTableData = append(allTableData, currentTableData)
+			postInfo.Url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult"
+			postInfo.RequestBody, _ = json.Marshal(mysqlDataHashmap)
+			resp,err := postInfo.CreatePostRequest()
+			if err != nil{
+				log.Error(err)
+			}else{
+				defer resp.Body.Close()
+				log.Info(resp.StatusCode)
+			}
 		}
 	}
-	return allTableData,nil
+	return allTableData, nil
 }
 
-
-func DetectMySqlInVolume(volPath string){
+func DetectMySqlInVolume(volPath string) {
 
 }

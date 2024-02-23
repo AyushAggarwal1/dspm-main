@@ -34,7 +34,7 @@ func disconnect(client *mongo.Client) {
 func MongoListDatabases() []string {
 	client := connect()
 	defer disconnect(client)
-	
+
 	filter := bson.D{
 		{"name", bson.D{
 			{"$not", primitive.Regex{Pattern: "^(admin|config|local|test)$", Options: "i"}},
@@ -96,7 +96,7 @@ func convertToMap(m primitive.M) map[string]interface{} {
 
 type CollectionData map[string][]string
 
-func ScanAllCollectionData(dbName string)(CollectionData,error) {
+func ScanAllCollectionData(dbName string) (CollectionData, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	scannerConfigFile := path.Join(configDir, "scanner.toml")
 	sampleSize := scanner.ReadScannerConfig(scannerConfigFile).Samplesize
@@ -108,10 +108,10 @@ func ScanAllCollectionData(dbName string)(CollectionData,error) {
 	collectionData := make(CollectionData)
 
 	if err != nil {
-		return nil,err
+		return nil, err
 	} else {
 		for _, collectionName := range collectionNames {
-			
+
 			log.Info("Scanning PII data for the collection " + collectionName)
 			coll := db.Collection(collectionName)
 			pipeline := []bson.M{
@@ -124,25 +124,25 @@ func ScanAllCollectionData(dbName string)(CollectionData,error) {
 			}
 
 			cursor, err := coll.Aggregate(context.Background(), pipeline)
-			if err != nil{
-				return nil,err
+			if err != nil {
+				return nil, err
 			}
 			defer cursor.Close(context.Background())
 
 			if err != nil {
-				return nil,err
+				return nil, err
 			} else {
 				var results []bson.M
 				if err := cursor.All(context.Background(), &results); err != nil {
-					return nil,err
+					return nil, err
 				} else {
 					for _, doc := range results {
 						resultMap := convertToMap(doc)
 						data := utils.GetAllKeysFromJSON(resultMap)
-						path := path.Join(configDir,"rules.toml")
+						path := path.Join(configDir, "rules.toml")
 						rules := scanner.ReadDetectionRules(path)
-						piiStrings := piiscanner.DetectPiiData(data,rules)
-						if len(piiStrings) != 0{
+						piiStrings := piiscanner.DetectPiiData(data, rules)
+						if len(piiStrings) != 0 {
 							collectionData[collectionName] = append(collectionData[collectionName], piiStrings...)
 						}
 					}
@@ -153,14 +153,19 @@ func ScanAllCollectionData(dbName string)(CollectionData,error) {
 			mongoDataHashmap["databaseName"] = dbName
 			mongoDataHashmap["tableName"] = collectionName
 			mongoDataHashmap["piiData"] = collectionData[collectionName]
-			mongoDataHashmap["version"] = "mongo-test-version"
+			mongoDataHashmap["databaseServerVersion"] = "mongo-test-version"
 			var postInfo utils.PostInfo
 			postInfo.Headers = make(map[string]string)
 			postInfo.Headers["request-secret"] = "abcd"
-			postInfo.Url = "http://127.0.0.1:8000/"
-			postInfo.RequestBody,_ = json.Marshal(mongoDataHashmap)
-			postInfo.CreatePostRequest()
+			postInfo.Url = "hhttps://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult"
+			postInfo.RequestBody, _ = json.Marshal(mongoDataHashmap)
+			resp,err := postInfo.CreatePostRequest()
+			if err != nil{
+				log.Error(err)
+				continue
+			}
+			defer resp.Body.Close()
 		}
 	}
-	return collectionData,nil
+	return collectionData, nil
 }
