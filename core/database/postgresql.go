@@ -74,8 +74,29 @@ func PostgresListTables(schemaName, dbName string) {
 	log.Info(tableNames)
 }
 
-func PostgresListDatabases()[]string {
-	db := ConnectToPostgres("")
+func ConnectToPostgresUsingCreds(creds* DbCreds)*gorm.DB{
+	var dsn string
+
+	if creds.Dbname == "" {
+		dsn = fmt.Sprintf("host=localhost user=%s password=%s port=%d sslmode=disable", creds.Username, creds.Password, creds.Port)
+	} else {
+		dsn = fmt.Sprintf("host=localhost user=%s password=%s dbname=%s port=%d sslmode=disable", creds.Username, creds.Password, creds.Dbname, creds.Port)
+	}
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	if err != nil {
+		log.Fatal(err.Error())
+	}
+	defer DisconnectPostgres(db)
+	return db
+}
+
+func PostgresListDatabases(creds *DbCreds)[]string {
+	var db* gorm.DB
+	if creds == nil{
+		db = ConnectToPostgres("")
+	}else{
+		db = ConnectToPostgresUsingCreds(creds)
+	}
 	defer DisconnectPostgres(db)
 	var dbNames []string
 	db.Raw("SELECT datname FROM pg_database WHERE datistemplate = false AND datname != 'postgres';;").Scan(&dbNames)

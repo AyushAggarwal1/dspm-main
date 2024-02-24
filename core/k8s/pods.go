@@ -13,6 +13,124 @@ import (
 	"k8s.io/client-go/rest"
 )
 
+func CreatePostgreSqlDebugPod(config *rest.Config, imageName string) error {
+	log.Info("Creating postgres debug pod")
+	clientset, err := kubernetes.NewForConfig(config)
+	namespaceName := "default"
+	podName := "postgres-debug-pod"
+	if err != nil {
+		return err
+	}
+
+	// Define the pod spec
+	pod := &v1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      podName,
+			Namespace: namespaceName,
+		},
+		Spec: v1.PodSpec{
+			Containers: []v1.Container{
+				{
+					Name:  "postgres-debug-container",
+					Image: imageName,
+					Env: []v1.EnvVar{
+						{
+							Name:  "POSTGRES_PASSWORD",
+							Value: "cd-debug-pass",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	_, err = clientset.CoreV1().Pods(namespaceName).Create(context.Background(), pod, metav1.CreateOptions{})
+	if err != nil {
+		return err
+	}
+
+	waitForPodRunning(clientset, namespaceName, podName)
+	log.Info("Started pod ", podName, " in the namespace ", namespaceName)
+	currentPod := UserPod{
+		Name:          "postgres-debug-pod",
+		Namespace:     "default",
+		ContainerName: "postgres-debug-container",
+	}
+	err = currentPod.CopyToPod("/tmp/postgres.dump", "/tmp/backup.sql")
+	if err != nil {
+		return err
+	}
+	log.Info("Successfully copied the file to the pod at /tmp/backup.sql")
+
+	service := &v1.Service{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "postgres-debug-service",
+		},
+		Spec: v1.ServiceSpec{
+			Selector: map[string]string{
+				"app": "postgres-debug-pod",
+			},
+			Ports: []v1.ServicePort{
+				{
+					Protocol:   v1.ProtocolTCP,
+					Port:       5432,
+					TargetPort: intstr.FromInt(5432),
+					NodePort:   32001,
+				},
+			},
+			Type: v1.ServiceTypeLoadBalancer,
+		},
+	}
+
+	_, err = clientset.CoreV1().Services("default").Create(context.Background(), service, metav1.CreateOptions{})
+	if err != nil {
+		return err
+	}
+	log.Info("Created service for exposing postgres-debug-pod")
+
+	var cmdMetadata InnerPodCommandMetadata
+	cmdMetadata.Client = clientset
+	cmdMetadata.Command = []string{"psql", "-U","postgres","-f","/tmp/backup.sql"}
+	cmdMetadata.ContainerName = "postgres-debug-container"
+	cmdMetadata.Config = config
+	cmdMetadata.PodName = "postgres-debug-pod"
+	cmdMetadata.Namespace = "default"
+
+	log.Info("Copying important scripts to the pod")
+	err = currentPod.CopyToPod("/home/sh4dy/postgres-script.sh", "/tmp/postgres-script.sh")
+	if err != nil {
+		return err
+	}
+	err = currentPod.CopyToPod("/home/sh4dy/dev-stuff/cool-stuff/dbscan/config/rules.toml", "/tmp/rules.toml")
+	if err != nil {
+		return err
+	}
+	err = currentPod.CopyToPod("/home/sh4dy/dev-stuff/cool-stuff/dbscan/config/scanner.toml", "/tmp/scanner.toml")
+	if err != nil {
+		return err
+	}
+	log.Info("Waiting for postgres daemon to start..")
+	time.Sleep(10 * time.Second)
+	err = cmdMetadata.RunCommandWithinPod()
+	if err != nil {
+		return err
+	}
+	log.Info("Successfully loaded the backup into the database")
+	log.Info("Listing databases")
+	var creds database.DbCreds
+	creds.Username = "postgres"
+	creds.Password = "cd-debug-pass"
+	creds.Ip = service.Spec.ExternalIPs[0]
+	creds.Port = 5432
+	creds.Dbname = ""
+
+	dbs := database.PostgresListDatabases(&creds)
+	for _,db := range dbs{
+		log.Info(db)
+	}
+	return nil
+}
+
 func CreateMysqlDebugPod(config *rest.Config, imageName string) error {
 
 	clientset, err := kubernetes.NewForConfig(config)
@@ -39,8 +157,8 @@ func CreateMysqlDebugPod(config *rest.Config, imageName string) error {
 							Value: "cd-debug-pass",
 						},
 						{
-							Name:"DBSCANNER_CONFIGDIR",
-							Value:"/tmp",
+							Name:  "DBSCANNER_CONFIGDIR",
+							Value: "/tmp",
 						},
 					},
 				},
@@ -106,12 +224,12 @@ func CreateMysqlDebugPod(config *rest.Config, imageName string) error {
 	if err != nil {
 		return err
 	}
-	err = currentPod.CopyToPod("/home/sh4dy/dev-stuff/cool-stuff/dbscan/config/rules.toml","/tmp/rules.toml")
-	if err != nil{
+	err = currentPod.CopyToPod("/home/sh4dy/dev-stuff/cool-stuff/dbscan/config/rules.toml", "/tmp/rules.toml")
+	if err != nil {
 		return err
 	}
-	err = currentPod.CopyToPod("/home/sh4dy/dev-stuff/cool-stuff/dbscan/config/scanner.toml","/tmp/scanner.toml")
-	if err != nil{
+	err = currentPod.CopyToPod("/home/sh4dy/dev-stuff/cool-stuff/dbscan/config/scanner.toml", "/tmp/scanner.toml")
+	if err != nil {
 		return err
 	}
 	log.Info("Waiting for mysql daemon to start..")
@@ -122,7 +240,7 @@ func CreateMysqlDebugPod(config *rest.Config, imageName string) error {
 	}
 	log.Info("Successfully loaded the backup into the database")
 	log.Info("Listing databases")
-	var creds database.MySqlCreds
+	var creds database.DbCreds
 	creds.Username = "root"
 	creds.Password = "cd-debug-pass"
 	creds.Ip = "a74f25c6d6a944d2092f5c3cdc59c6e6-1564852950.ap-south-1.elb.amazonaws.com"
@@ -130,9 +248,9 @@ func CreateMysqlDebugPod(config *rest.Config, imageName string) error {
 	creds.Dbname = ""
 	log.Info("Listing the databases present in mysql")
 	dbs := database.MySqlListDatabases(&creds)
-	for _,dbName := range dbs{
+	for _, dbName := range dbs {
 		creds.Dbname = dbName
-		database.ScanAllMySQLTableData(dbName,&creds)
+		database.ScanAllMySQLTableData(dbName, &creds)
 	}
 	// err = podCommandMetadata.RunCommandWithinPod()
 	// if err != nil{

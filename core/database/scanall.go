@@ -24,7 +24,7 @@ func ScanAllDatabases(){
 			}
 		}else if db == "postgresql"{
 			log.Warn("Scanning postgresql")
-			dbNames = PostgresListDatabases()
+			dbNames = PostgresListDatabases(nil)
 			for _,dbName := range dbNames{
 				schemaNames := PostgresListSchemas(dbName)
 				for _,schemaName := range schemaNames{

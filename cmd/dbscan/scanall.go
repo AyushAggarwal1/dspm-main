@@ -34,7 +34,7 @@ var scanAllCmd = &cobra.Command{
 				result[dbName] = res
 			}
 		} else if dbms == "postgresql" {
-			dbNames := database.PostgresListDatabases()
+			dbNames := database.PostgresListDatabases(nil)
 			for _, dbName := range dbNames {
 				schemaNames := database.PostgresListSchemas(dbName)
 				schemaData := make(map[string]interface{})
@@ -97,7 +97,7 @@ var scanAllCmd = &cobra.Command{
 					finalScanData["mysql"] = allresult
 				} else if dbMs == "postgresql" {
 					allresult := make(map[string]interface{})
-					dbNames := database.PostgresListDatabases()
+					dbNames := database.PostgresListDatabases(nil)
 					for _, dbName := range dbNames {
 						schemaNames := database.PostgresListSchemas(dbName)
 						schemaData := make(map[string]interface{})

@@ -16,7 +16,7 @@ import (
 	"gorm.io/gorm"
 )
 
-type MySqlCreds struct {
+type DbCreds struct {
 	Username string
 	Password string
 	Dbname   string
@@ -24,16 +24,16 @@ type MySqlCreds struct {
 	Port     int32
 }
 
-func ConnectToMysqlUsingCreds(creds *MySqlCreds) *gorm.DB {
+func ConnectToMysqlUsingCreds(creds *DbCreds) *gorm.DB {
 	log.Info("Connecting to mysql pod")
 	var dsn string
 	if creds.Dbname == "" {
-		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/?charset=utf8mb4&parseTime=True&loc=Local", creds.Username, creds.Password,creds.Ip, creds.Port)
+		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/?charset=utf8mb4&parseTime=True&loc=Local", creds.Username, creds.Password, creds.Ip, creds.Port)
 
 	} else {
-		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", creds.Username, creds.Password,creds.Ip, creds.Port, creds.Dbname)
+		dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", creds.Username, creds.Password, creds.Ip, creds.Port, creds.Dbname)
 	}
-	log.Info("Generated dsn: ",dsn)
+	log.Info("Generated dsn: ", dsn)
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatal(err)
@@ -92,7 +92,7 @@ func MySQLListTables(dbName string) {
 	}
 }
 
-func LoadBackup(creds* MySqlCreds,backupPath string)error{
+func LoadBackup(creds *DbCreds, backupPath string) error {
 	// var db* gorm.DB
 	// if creds == nil{
 	// 	db = ConnectToMySQL("")
@@ -105,12 +105,12 @@ func LoadBackup(creds* MySqlCreds,backupPath string)error{
 	// if err != nil{
 	// 	return err
 	// }
-	
+
 	// return res.Error
 	return nil
 }
 
-func MySqlListDatabases(creds *MySqlCreds) []string {
+func MySqlListDatabases(creds *DbCreds) []string {
 	var db *gorm.DB
 	if creds == nil {
 		db = ConnectToMySQL("")
@@ -131,7 +131,7 @@ func MySqlListDatabases(creds *MySqlCreds) []string {
 	return databases
 }
 
-func ScanAllMySQLTableData(dbName string, creds *MySqlCreds) (interface{}, error) {
+func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	config := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
 	rdbmsRowCounter := config.RowCounter
@@ -196,7 +196,7 @@ func ScanAllMySQLTableData(dbName string, creds *MySqlCreds) (interface{}, error
 				log.Info(message)
 				log.Info(piiData.Description, " : ", piiData.Value)
 				log.Info("----------------------------------------------------------")
-				if len(piiData.Value) != 0{
+				if len(piiData.Value) != 0 {
 					columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
 				}
 			}
@@ -208,7 +208,7 @@ func ScanAllMySQLTableData(dbName string, creds *MySqlCreds) (interface{}, error
 			mysqlDataHashmap["tableName"] = tableName
 			mysqlDataHashmap["piiData"] = columnData
 			mysqlDataHashmap["databaseServerVersion"] = "8.0.36-0ubuntu0.23.10.1"
-			
+
 			currentTableData[tableName] = append(currentTableData[tableName], columnData)
 			allTableData = append(allTableData, currentTableData)
 
@@ -217,10 +217,10 @@ func ScanAllMySQLTableData(dbName string, creds *MySqlCreds) (interface{}, error
 			postInfo.Headers["request-secret"] = "abcd"
 			postInfo.Url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult"
 			postInfo.RequestBody, _ = json.Marshal(mysqlDataHashmap)
-			resp,err := postInfo.CreatePostRequest()
-			if err != nil{
+			resp, err := postInfo.CreatePostRequest()
+			if err != nil {
 				log.Error(err)
-			}else{
+			} else {
 				defer resp.Body.Close()
 				log.Info(resp.StatusCode)
 			}

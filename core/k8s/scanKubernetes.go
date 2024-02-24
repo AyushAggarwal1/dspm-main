@@ -47,45 +47,6 @@ func waitForPodRunning(clientset *kubernetes.Clientset, namespaceName, podName s
 	}
 }
 
-func CreatePostgreSqlPod(config *rest.Config, imageName string) error {
-	clientset, err := kubernetes.NewForConfig(config)
-	namespaceName := "default"
-	podName := "postgres-debug-pod"
-	if err != nil {
-		return err
-	}
-
-	// Define the pod spec
-	pod := &v1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      podName,
-			Namespace: namespaceName,
-		},
-		Spec: v1.PodSpec{
-			Containers: []v1.Container{
-				{
-					Name:  "postgres-debug-container",
-					Image: imageName,
-					Env: []v1.EnvVar{
-						{
-							Name:  "POSTGRES_PASSWORD",
-							Value: "cd-debug-pass",
-						},
-					},
-				},
-			},
-		},
-	}
-
-	_, err = clientset.CoreV1().Pods(namespaceName).Create(context.Background(), pod, metav1.CreateOptions{})
-	if err != nil {
-		return err
-	}
-
-	waitForPodRunning(clientset, namespaceName, podName)
-	log.Info("Started pod ", podName, " in the namespace ", namespaceName)
-	return nil
-}
 
 type UserPod struct {
 	Name          string
@@ -94,23 +55,23 @@ type UserPod struct {
 }
 
 func InitRestClient() (*rest.Config, error, *corev1client.CoreV1Client) {
-    // Instantiate loader for kubeconfig file.
-    kubeconfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
-        clientcmd.NewDefaultClientConfigLoadingRules(),
-        &clientcmd.ConfigOverrides{},
-    )
-    // Get a rest.Config from the kubeconfig file.  This will be passed into all
-    // the client objects we create.
-    restconfig, err := kubeconfig.ClientConfig()
-    if err != nil {
-        panic(err)
-    }
-    // Create a Kubernetes core/v1 client.
-    coreclient, err := corev1client.NewForConfig(restconfig)
-    if err != nil {
-        panic(err)
-    }
-    return restconfig, err, coreclient
+	// Instantiate loader for kubeconfig file.
+	kubeconfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
+		clientcmd.NewDefaultClientConfigLoadingRules(),
+		&clientcmd.ConfigOverrides{},
+	)
+	// Get a rest.Config from the kubeconfig file.  This will be passed into all
+	// the client objects we create.
+	restconfig, err := kubeconfig.ClientConfig()
+	if err != nil {
+		panic(err)
+	}
+	// Create a Kubernetes core/v1 client.
+	coreclient, err := corev1client.NewForConfig(restconfig)
+	if err != nil {
+		panic(err)
+	}
+	return restconfig, err, coreclient
 }
 
 type fileSpec struct {
@@ -332,58 +293,58 @@ func recursiveTar(srcDir, srcFile localPath, destDir, destFile remotePath, tw *t
 }
 
 func (i *UserPod) CopyToPod(srcPath string, destPath string) error {
-    restconfig, err, coreclient := InitRestClient()
+	restconfig, err, coreclient := InitRestClient()
 
-    reader, writer := io.Pipe()
-    if destPath != "/" && strings.HasSuffix(string(destPath[len(destPath)-1]), "/") {
-        destPath = destPath[:len(destPath)-1]
-    }
-    if err := checkDestinationIsDir(i, destPath); err == nil {
-        destPath = destPath + "/" + path.Base(srcPath)
-    }
-    go func() {
-        defer writer.Close()
-        _ = makeTar(newLocalPath(srcPath), newRemotePath(destPath), writer)
-    }()
-    var cmdArr []string
+	reader, writer := io.Pipe()
+	if destPath != "/" && strings.HasSuffix(string(destPath[len(destPath)-1]), "/") {
+		destPath = destPath[:len(destPath)-1]
+	}
+	if err := checkDestinationIsDir(i, destPath); err == nil {
+		destPath = destPath + "/" + path.Base(srcPath)
+	}
+	go func() {
+		defer writer.Close()
+		_ = makeTar(newLocalPath(srcPath), newRemotePath(destPath), writer)
+	}()
+	var cmdArr []string
 
-    cmdArr = []string{"tar", "-xf", "-"}
-    destDir := path.Dir(destPath)
-    if len(destDir) > 0 {
-        cmdArr = append(cmdArr, "-C", destDir)
-    }
-    //remote shell.
-    req := coreclient.RESTClient().
-        Post().
-        Namespace(i.Namespace).
-        Resource("pods").
-        Name(i.Name).
-        SubResource("exec").
-        VersionedParams(&v1.PodExecOptions{
-            Container: i.ContainerName,
-            Command:   cmdArr,
-            Stdin:     true,
-            Stdout:    true,
-            Stderr:    true,
-            TTY:       false,
-        }, scheme.ParameterCodec)
+	cmdArr = []string{"tar", "-xf", "-"}
+	destDir := path.Dir(destPath)
+	if len(destDir) > 0 {
+		cmdArr = append(cmdArr, "-C", destDir)
+	}
+	//remote shell.
+	req := coreclient.RESTClient().
+		Post().
+		Namespace(i.Namespace).
+		Resource("pods").
+		Name(i.Name).
+		SubResource("exec").
+		VersionedParams(&v1.PodExecOptions{
+			Container: i.ContainerName,
+			Command:   cmdArr,
+			Stdin:     true,
+			Stdout:    true,
+			Stderr:    true,
+			TTY:       false,
+		}, scheme.ParameterCodec)
 
-    exec, err := remotecommand.NewSPDYExecutor(restconfig, "POST", req.URL())
-    if err != nil {
-        log.Fatalf("error %s\n", err)
-        return err
-    }
-    err = exec.StreamWithContext(context.Background(),remotecommand.StreamOptions{
-        Stdin:  reader,
-        Stdout: os.Stdout,
-        Stderr: os.Stderr,
-        Tty:    false,
-    })
-    if err != nil {
-        log.Fatalf("error %s\n", err)
-        return err
-    }
-    return nil
+	exec, err := remotecommand.NewSPDYExecutor(restconfig, "POST", req.URL())
+	if err != nil {
+		log.Fatalf("error %s\n", err)
+		return err
+	}
+	err = exec.StreamWithContext(context.Background(), remotecommand.StreamOptions{
+		Stdin:  reader,
+		Stdout: os.Stdout,
+		Stderr: os.Stderr,
+		Tty:    false,
+	})
+	if err != nil {
+		log.Fatalf("error %s\n", err)
+		return err
+	}
+	return nil
 }
 
 func (i *UserPod) Exec(cmd []string) error {
@@ -422,7 +383,7 @@ func (i *UserPod) Exec(cmd []string) error {
 		log.Fatalf("error %s\n", err)
 		return err
 	}
-	err = exec.StreamWithContext(context.Background(),remotecommand.StreamOptions{
+	err = exec.StreamWithContext(context.Background(), remotecommand.StreamOptions{
 		Stdin:  strings.NewReader(""),
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
@@ -434,85 +395,85 @@ func (i *UserPod) Exec(cmd []string) error {
 	return nil
 }
 func checkDestinationIsDir(i *UserPod, destPath string) error {
-    return i.Exec([]string{"test", "-d", destPath})
+	return i.Exec([]string{"test", "-d", destPath})
 }
 
 func untarAll(reader io.Reader, destDir, prefix string) error {
-    tarReader := tar.NewReader(reader)
-    for {
-        header, err := tarReader.Next()
-        if err != nil {
-            if err != io.EOF {
-                return err
-            }
-            break
-        }
+	tarReader := tar.NewReader(reader)
+	for {
+		header, err := tarReader.Next()
+		if err != nil {
+			if err != io.EOF {
+				return err
+			}
+			break
+		}
 
-        if !strings.HasPrefix(header.Name, prefix) {
-            return fmt.Errorf("tar contents corrupted")
-        }
+		if !strings.HasPrefix(header.Name, prefix) {
+			return fmt.Errorf("tar contents corrupted")
+		}
 
-        mode := header.FileInfo().Mode()
-        destFileName := filepath.Join(destDir, header.Name[len(prefix):])
+		mode := header.FileInfo().Mode()
+		destFileName := filepath.Join(destDir, header.Name[len(prefix):])
 
-        baseName := filepath.Dir(destFileName)
-        if err := os.MkdirAll(baseName, 0755); err != nil {
-            return err
-        }
-        if header.FileInfo().IsDir() {
-            if err := os.MkdirAll(destFileName, 0755); err != nil {
-                return err
-            }
-            continue
-        }
+		baseName := filepath.Dir(destFileName)
+		if err := os.MkdirAll(baseName, 0755); err != nil {
+			return err
+		}
+		if header.FileInfo().IsDir() {
+			if err := os.MkdirAll(destFileName, 0755); err != nil {
+				return err
+			}
+			continue
+		}
 
-        evaledPath, err := filepath.EvalSymlinks(baseName)
-        if err != nil {
-            return err
-        }
+		evaledPath, err := filepath.EvalSymlinks(baseName)
+		if err != nil {
+			return err
+		}
 
-        if mode&os.ModeSymlink != 0 {
-            linkname := header.Linkname
+		if mode&os.ModeSymlink != 0 {
+			linkname := header.Linkname
 
-            if !filepath.IsAbs(linkname) {
-                _ = filepath.Join(evaledPath, linkname)
-            }
+			if !filepath.IsAbs(linkname) {
+				_ = filepath.Join(evaledPath, linkname)
+			}
 
-            if err := os.Symlink(linkname, destFileName); err != nil {
-                return err
-            }
-        } else {
-            outFile, err := os.Create(destFileName)
-            if err != nil {
-                return err
-            }
-            defer outFile.Close()
-            if _, err := io.Copy(outFile, tarReader); err != nil {
-                return err
-            }
-            if err := outFile.Close(); err != nil {
-                return err
-            }
-        }
-    }
+			if err := os.Symlink(linkname, destFileName); err != nil {
+				return err
+			}
+		} else {
+			outFile, err := os.Create(destFileName)
+			if err != nil {
+				return err
+			}
+			defer outFile.Close()
+			if _, err := io.Copy(outFile, tarReader); err != nil {
+				return err
+			}
+			if err := outFile.Close(); err != nil {
+				return err
+			}
+		}
+	}
 
-    return nil
+	return nil
 }
 
 func getPrefix(file string) string {
-    return strings.TrimLeft(file, "/")
+	return strings.TrimLeft(file, "/")
 }
 
-type InnerPodCommandMetadata struct{
-	ContainerName string;
-	PodName string;
-	Namespace string;
-	Client *kubernetes.Clientset;
-	Command []string;
-	Config* rest.Config
+type InnerPodCommandMetadata struct {
+	ContainerName string
+	PodName       string
+	Namespace     string
+	Client        *kubernetes.Clientset
+	Command       []string
+	Config        *rest.Config
 }
 
-func (metadata *InnerPodCommandMetadata)RunCommandWithinPod()error{
+func (metadata *InnerPodCommandMetadata) RunCommandWithinPod() error {
 	client := metadata.Client
 	req := client.CoreV1().RESTClient().Post().Resource("pods").Name(metadata.PodName).Namespace(metadata.Namespace).SubResource("exec").VersionedParams(
 		&v1.PodExecOptions{
@@ -521,14 +482,13 @@ func (metadata *InnerPodCommandMetadata)RunCommandWithinPod()error{
 			Stdin:     false,
 			Stdout:    true,
 			Stderr:    true,
-			TTY:       true,
+			TTY:       false,
 		}, scheme.ParameterCodec,
 	)
 	executor, err := remotecommand.NewSPDYExecutor(metadata.Config, "POST", req.URL())
-	if err != nil{
+	if err != nil {
 		return err
 	}
-
 
 	err = executor.StreamWithContext(context.Background(), remotecommand.StreamOptions{
 		Stderr: os.Stderr,
@@ -539,9 +499,6 @@ func (metadata *InnerPodCommandMetadata)RunCommandWithinPod()error{
 	}
 	return nil
 }
-
-
-
 
 func GetDatabases(kubeconfigPath string) (map[string]bool, error) {
 	client, err := k8s.CreateClient(kubeconfigPath)
@@ -638,11 +595,42 @@ func StartKubernetesScan(kubeconfigPath string) error {
 							log.Error("Error creating pods: ", err)
 						}
 					} else if envVar.Name == "POSTGRES_PASSWORD" {
-						// Create postgresql pod
-						err = CreatePostgreSqlPod(config, container.Image)
+						// postgresPassword := envVar.Value
+						command := []string{"pg_dumpall", "--username=postgres",}
+						req := client.CoreV1().RESTClient().Post().Resource("pods").Name(pod.Name).Namespace(namespace).SubResource("exec").VersionedParams(
+							&v1.PodExecOptions{
+								Container: container.Name,
+								Command:   command,
+								Stdin:     false,
+								Stdout:    true,
+								Stderr:    true,
+								TTY:       false,
+							}, scheme.ParameterCodec,
+						)
+						executor, err := remotecommand.NewSPDYExecutor(config, "POST", req.URL())
+						if err != nil {
+							log.Error(err)
+						}
+						dbDump, err := os.Create("/tmp/postgres.dump")
+						if err != nil {
+							log.Error(err)
+						}
+						err = executor.StreamWithContext(context.Background(), remotecommand.StreamOptions{
+							Stderr: os.Stderr,
+							Stdout: dbDump,
+						})
+						if err != nil {
+							log.Error(err)
+						}
+						err = CreatePostgreSqlDebugPod(config, container.Image)
 						if err != nil {
 							log.Error("Error creating pods: ", err)
 						}
+						// Create postgresql pod
+						// err = CreatePostgreSqlDebugPod(config, container.Image)
+						// if err != nil {
+						// 	log.Error("Error creating pods: ", err)
+						// }
 					}
 
 				}

@@ -19,7 +19,7 @@ var listDbsCmd = &cobra.Command{
 			database.MySqlListDatabases(nil)
 		} else if dbms == "postgresql" {
 			log.Info("Listing databases for postgresql")
-			database.PostgresListDatabases()
+			database.PostgresListDatabases(nil)
 		} else {
 			log.Error("Invalid dbms. Available modes are mongodb, mysql, postgresql")
 		}

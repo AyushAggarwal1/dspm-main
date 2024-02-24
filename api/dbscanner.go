@@ -38,7 +38,7 @@ func ScanForPiiData(c* fiber.Ctx)error{
 			allData[dbName] = result
 		}
 	}else if dbms == "postgresql"{
-		dbs := database.PostgresListDatabases()
+		dbs := database.PostgresListDatabases(nil)
 		for _,dbName := range dbs{
 			schemaNames := database.PostgresListSchemas(dbName)
 			schemaData := make(map[string]interface{})
