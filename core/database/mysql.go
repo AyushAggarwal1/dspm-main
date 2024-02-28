@@ -137,6 +137,10 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 	rdbmsRowCounter := config.RowCounter
 	samplingCounter := config.SamplingCounter
 	rules := scanner.ReadDetectionRules(path.Join(configDir, "rules.toml"))
+	scannerMetadata, err := utils.ReadScannerMetadata()
+	if err != nil {
+		return nil, err
+	}
 	var allTableData []TableData
 	var db *gorm.DB
 
@@ -206,6 +210,7 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 			mysqlDataHashmap["databaseType"] = "mysql"
 			mysqlDataHashmap["databaseName"] = dbName
 			mysqlDataHashmap["tableName"] = tableName
+			mysqlDataHashmap["schemaName"] = "NoSchema"
 			mysqlDataHashmap["piiData"] = columnData
 			mysqlDataHashmap["databaseServerVersion"] = "8.0.36-0ubuntu0.23.10.1"
 
@@ -214,10 +219,13 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 
 			var postInfo utils.PostInfo
 			postInfo.Headers = make(map[string]string)
-			postInfo.Headers["request-secret"] = "abcd"
-			postInfo.Url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult"
+			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+			postInfo.Url = config.CollectorUrl
 			postInfo.RequestBody, _ = json.Marshal(mysqlDataHashmap)
+			
 			resp, err := postInfo.CreatePostRequest()
+			
 			if err != nil {
 				log.Error(err)
 			} else {

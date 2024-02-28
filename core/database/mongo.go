@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+
 	// "fmt"
 	"os"
 	"path"
@@ -100,6 +102,11 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	scannerConfigFile := path.Join(configDir, "scanner.toml")
 	sampleSize := scanner.ReadScannerConfig(scannerConfigFile).Samplesize
+	scannerMetadata,err := utils.ReadScannerMetadata()
+	if err != nil{
+		return nil,err
+	}
+
 	log.Info("Scanning all the collections")
 	client := connect()
 	defer disconnect(client)
@@ -148,16 +155,26 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 					}
 				}
 			}
+			if len(collectionData[collectionName]) == 0{
+				continue
+			}
+			
 			mongoDataHashmap := make(map[string]interface{})
 			mongoDataHashmap["databaseType"] = "mongodb"
 			mongoDataHashmap["databaseName"] = dbName
 			mongoDataHashmap["tableName"] = collectionName
 			mongoDataHashmap["piiData"] = collectionData[collectionName]
+			mongoDataHashmap["schemaName"] = "NoSchema"
 			mongoDataHashmap["databaseServerVersion"] = "mongo-test-version"
+			
 			var postInfo utils.PostInfo
 			postInfo.Headers = make(map[string]string)
-			postInfo.Headers["request-secret"] = "abcd"
-			postInfo.Url = "hhttps://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult"
+			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+
+			config := scanner.ReadScannerConfig(configDir)
+			postInfo.Url = config.CollectorUrl
+			
 			postInfo.RequestBody, _ = json.Marshal(mongoDataHashmap)
 			resp,err := postInfo.CreatePostRequest()
 			if err != nil{
@@ -165,6 +182,15 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 				continue
 			}
 			defer resp.Body.Close()
+			var data []byte
+			// _,err = resp.Body.Read(data)
+			if err != nil{
+				log.Error(err)
+			}else{
+				fmt.Println(string(data))
+				fmt.Println(resp.Status)
+				log.Info("Created post request")
+			}
 		}
 	}
 	return collectionData, nil

@@ -56,7 +56,7 @@ func DisconnectPostgres(db *gorm.DB) {
 	d.Close()
 }
 
-func PostgresListSchemas(dbName string)[]string {
+func PostgresListSchemas(dbName string) []string {
 	db := ConnectToPostgres(dbName)
 	defer DisconnectPostgres(db)
 	var schemaNames []string
@@ -74,7 +74,7 @@ func PostgresListTables(schemaName, dbName string) {
 	log.Info(tableNames)
 }
 
-func ConnectToPostgresUsingCreds(creds* DbCreds)*gorm.DB{
+func ConnectToPostgresUsingCreds(creds *DbCreds) *gorm.DB {
 	var dsn string
 
 	if creds.Dbname == "" {
@@ -90,11 +90,11 @@ func ConnectToPostgresUsingCreds(creds* DbCreds)*gorm.DB{
 	return db
 }
 
-func PostgresListDatabases(creds *DbCreds)[]string {
-	var db* gorm.DB
-	if creds == nil{
+func PostgresListDatabases(creds *DbCreds) []string {
+	var db *gorm.DB
+	if creds == nil {
 		db = ConnectToPostgres("")
-	}else{
+	} else {
 		db = ConnectToPostgresUsingCreds(creds)
 	}
 	defer DisconnectPostgres(db)
@@ -104,15 +104,18 @@ func PostgresListDatabases(creds *DbCreds)[]string {
 	return dbNames
 }
 
-func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
+func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) {
 	var query string
+	scannerMetadata, err := utils.ReadScannerMetadata()
+	if err != nil {
+		return nil, err
+	}
 	db := ConnectToPostgres(dbName)
 	defer DisconnectPostgres(db)
 	var tableNames []string
 	query = fmt.Sprintf("SELECT table_name FROM information_schema.tables WHERE table_schema='%s'", schemaName)
 	db.Raw(query).Scan(&tableNames)
-	var allTableData[]TableData
-
+	var allTableData []TableData
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	rulesPath := path.Join(configDir, "rules.toml")
 	scannerPath := path.Join(configDir, "scanner.toml")
@@ -132,7 +135,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
 		for i := 0; i < samplingCounter; i++ {
 			result := db.Raw(query).Scan(&tableData)
 			if result.Error != nil {
-				return nil,result.Error
+				return nil, result.Error
 			} else {
 				for _, rowItems := range tableData {
 					for key, value := range rowItems {
@@ -162,11 +165,11 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
 			log.Info(message)
 			log.Info(piiData.Description, " : ", piiData.Value)
 			log.Info("----------------------------------------------------------")
-			if len(piiData.Value)!=0{
-				columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName],piiData.Value)
+			if len(piiData.Value) != 0 {
+				columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
 			}
 		}
-		if len(columnData) == 0{
+		if len(columnData) == 0 {
 			log.Info("Didn't find anything in column data")
 			continue
 		}
@@ -183,34 +186,37 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string)([]TableData,error) {
 		postgreSqlDataHashmap["schemaName"] = schemaName
 		postgreSqlDataHashmap["piiData"] = columnData
 		postgreSqlDataHashmap["databaseServerVersion"] = "16.1"
-		x,err := json.Marshal(postgreSqlDataHashmap)
-		if err != nil{
+		
+		x, err := json.Marshal(postgreSqlDataHashmap)
+		if err != nil {
 			log.Error(err)
 		}
 		fmt.Println(string(x))
+		config := scanner.ReadScannerConfig(configDir)
+
 		var postInfo utils.PostInfo
 		postInfo.Headers = make(map[string]string)
 		// postInfo.Headers["request-secret"] = "abcd"
-		postInfo.Headers["instanceScanInfoId"] = "a77cb441-06aa-46da-8b73-3acb067934e5"
-		postInfo.Url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult"
-		postInfo.RequestBody,_ = json.Marshal(postgreSqlDataHashmap)
-		resp,err := postInfo.CreatePostRequest()
-		if err != nil{
+		postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+		postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+		postInfo.Url = config.CollectorUrl
+		postInfo.RequestBody, _ = json.Marshal(postgreSqlDataHashmap)
+		
+		resp, err := postInfo.CreatePostRequest()
+		if err != nil {
 			log.Error(err)
 			continue
 		}
 		defer resp.Body.Close()
 		var data []byte
 		// _,err = resp.Body.Read(data)
-		if err != nil{
+		if err != nil {
 			log.Error(err)
-		}else{
+		} else {
 			fmt.Println(string(data))
 			fmt.Println(resp.Status)
 			log.Info("Created post request")
 		}
-		os.Exit(1)
-
 	}
-	return allTableData,nil
+	return allTableData, nil
 }

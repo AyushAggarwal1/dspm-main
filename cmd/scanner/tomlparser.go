@@ -28,6 +28,7 @@ type ScannerConfig struct{
 	MySQLPass       string `toml:"mysql_password"`
 	MySQLHost       string `toml:"mysql_host"`
 	MySQLPort       int    `toml:"mysql_port"`
+	CollectorUrl    string `toml:"collector_url"`
 }
 
 func ReadDetectionRules(path string)*Rules {
