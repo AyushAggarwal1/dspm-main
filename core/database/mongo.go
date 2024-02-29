@@ -115,6 +115,10 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 	log.Info("Scanning all the collections")
 	client := connect()
 	defer disconnect(client)
+	mongoVersion,err := GetMongoDbVersion(client)
+	if err != nil{
+		return nil,err
+	}
 	db := client.Database(dbName)
 	collectionNames, err := db.ListCollectionNames(context.TODO(), bson.D{})
 	collectionData := make(CollectionData)
@@ -170,7 +174,7 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 			mongoDataHashmap["tableName"] = collectionName
 			mongoDataHashmap["piiData"] = collectionData[collectionName]
 			mongoDataHashmap["schemaName"] = "NoSchema"
-			mongoDataHashmap["databaseServerVersion"] = "mongo-test-version"
+			mongoDataHashmap["databaseServerVersion"] = mongoVersion
 
 			var postInfo utils.PostInfo
 			postInfo.Headers = make(map[string]string)

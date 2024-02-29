@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/clouddefenseai/dbscanner/pkg/dbdetection"
+	"github.com/getsentry/sentry-go"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -241,32 +242,49 @@ func setupPostgreSql() (string, error) {
 	return "", nil
 }
 
-func SetupDatabases() error {
+func SetupDatabases()  {
 	dbs := dbdetection.DetectAllExistingDatabases()
-
+	err := sentry.Init(sentry.ClientOptions{
+		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
+		TracesSampleRate: 1.0,
+	})
+	if err != nil{
+		log.Fatalf("sentry.Init: %s",err)
+	}
 	for _,dbName := range dbs{
 		if dbName == "mysql"{
 			err := setupMysql()
 			if err != nil{
-				log.Error(err)
+				message := fmt.Errorf("SetupDatabases(mysql): %s",err)
+				sentry.CaptureException(message)
+				log.Error(message)
 			}else{
-				log.Info("Started MySQL daemon")
+				message := "Started MySQL daemon"
+				log.Info(message)
+				sentry.CaptureMessage(message)
 			}
 		}else if dbName == "postgresql"{
 			_,err := setupPostgreSql()
 			if err != nil{
-				log.Error(err)
+				message := fmt.Errorf("SetupDatabases(postgres): %s",err)
+				log.Error(message)
+				sentry.CaptureException(message)
 			}else{
-				log.Info("Started PostgreSQL daemon")
+				message := "Started PostgreSQL daemon"
+				log.Info(message)
+				sentry.CaptureMessage(message)
 			}
 		}else if dbName == "mongodb"{
 			err := setupMongodb()
 			if err != nil{
-				log.Error(err)
+				message := fmt.Errorf("SetupDatabase(mongodb): %s",err)
+				log.Error(message)
+				sentry.CaptureException(message)
 			}else{
-				log.Info("Started MongoDB daemon")
+				message := "Started MongoDB daemon"
+				log.Info(message)
+				sentry.CaptureMessage(message)
 			}
 		}
 	}
-	return nil
 }

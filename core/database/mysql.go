@@ -154,6 +154,11 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 		db = ConnectToMysqlUsingCreds(creds)
 		defer DisconnectMySQL(db)
 	}
+
+	mysqlVersion,err := GetMysqlVersion(db)
+	if err != nil{
+		return nil,err
+	}
 	var tableNames []string
 	query := "SHOW TABLES;"
 
@@ -215,7 +220,7 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 			mysqlDataHashmap["tableName"] = tableName
 			mysqlDataHashmap["schemaName"] = "NoSchema"
 			mysqlDataHashmap["piiData"] = columnData
-			mysqlDataHashmap["databaseServerVersion"] = "8.0.36-0ubuntu0.23.10.1"
+			mysqlDataHashmap["databaseServerVersion"] = mysqlVersion
 
 			currentTableData[tableName] = append(currentTableData[tableName], columnData)
 			allTableData = append(allTableData, currentTableData)

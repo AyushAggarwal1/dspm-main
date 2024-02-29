@@ -115,6 +115,10 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 	}
 	db := ConnectToPostgres(dbName)
 	defer DisconnectPostgres(db)
+	dbVersion,err := GetPostgresVersion(db)
+	if err != nil{
+		return nil,err
+	}
 	var tableNames []string
 	query = fmt.Sprintf("SELECT table_name FROM information_schema.tables WHERE table_schema='%s'", schemaName)
 	db.Raw(query).Scan(&tableNames)
@@ -191,7 +195,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 		postgreSqlDataHashmap["tableName"] = tableName
 		postgreSqlDataHashmap["schemaName"] = schemaName
 		postgreSqlDataHashmap["piiData"] = columnData
-		postgreSqlDataHashmap["databaseServerVersion"] = "16.1"
+		postgreSqlDataHashmap["databaseServerVersion"] = dbVersion
 		
 		x, err := json.Marshal(postgreSqlDataHashmap)
 		if err != nil {
