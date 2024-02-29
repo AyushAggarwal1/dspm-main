@@ -29,6 +29,7 @@ type ScannerConfig struct{
 	MySQLHost       string `toml:"mysql_host"`
 	MySQLPort       int    `toml:"mysql_port"`
 	CollectorUrl    string `toml:"collector_url"`
+	DbStatusUrl		string `toml:"dbstatus_url"`
 }
 
 func ReadDetectionRules(path string)*Rules {
@@ -45,13 +46,15 @@ func ReadDetectionRules(path string)*Rules {
 	return rules
 }
 
-func ReadScannerConfig(path string)*ScannerConfig{
+func ReadScannerConfig(path string)(*ScannerConfig,error){
 	tomlData,err := os.ReadFile(path)
 	if err != nil{
-		log.Error(err.Error())
-		os.Exit(1)
+		return nil,err
 	}
 	config := new(ScannerConfig)
 	_,err = toml.Decode(string(tomlData),config)
-	return config
+	if err != nil{
+		return nil,err
+	}
+	return config,nil
 }

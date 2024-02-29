@@ -2,11 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"path"
+	"strings"
 
+	"github.com/clouddefenseai/dbscanner/cmd/scanner"
 	"github.com/clouddefenseai/dbscanner/core/database"
 	"github.com/clouddefenseai/dbscanner/pkg/dbdetection"
 	"github.com/clouddefenseai/dbscanner/pkg/utils"
+	"github.com/getsentry/sentry-go"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
@@ -23,17 +28,27 @@ var scanAllCmd = &cobra.Command{
 		var dbNames []string
 		result := make(map[string]interface{})
 		dbms, _ := cmd.Flags().GetString("dbms")
-
+		err := sentry.Init(sentry.ClientOptions{
+			Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
+			TracesSampleRate: 1.0,
+		})
+		if err != nil {
+			log.Fatalf("sentry.Init: %s", err)
+		}
 		if dbms == "mysql" {
+			sentry.CaptureMessage("Starting mysql scan")
 			dbNames = database.MySqlListDatabases(nil)
 			for _, dbName := range dbNames {
-				res, err := database.ScanAllMySQLTableData(dbName,nil)
+				res, err := database.ScanAllMySQLTableData(dbName, nil)
 				if err != nil {
-					log.Fatal(err)
+					message := fmt.Errorf("database.ScanAllMySQLTableData:%s ", err)
+					sentry.CaptureException(message)
+					log.Error(message)
 				}
 				result[dbName] = res
 			}
 		} else if dbms == "postgresql" {
+			sentry.CaptureMessage("Starting postgresql scan")
 			dbNames := database.PostgresListDatabases(nil)
 			for _, dbName := range dbNames {
 				schemaNames := database.PostgresListSchemas(dbName)
@@ -41,7 +56,9 @@ var scanAllCmd = &cobra.Command{
 				for _, schemaName := range schemaNames {
 					res, err := database.ScanAllPostgreSqlTableData(dbName, schemaName)
 					if err != nil {
-						log.Fatal(err)
+						message := fmt.Errorf("database.ScanAllPostgreSqlTableData:%s ", err)
+						sentry.CaptureException(message)
+						log.Error(message)
 					}
 					if len(res) != 0 {
 						schemaData[schemaName] = res
@@ -50,52 +67,83 @@ var scanAllCmd = &cobra.Command{
 				result[dbName] = schemaData
 			}
 		} else if dbms == "mongodb" {
+			sentry.CaptureMessage("Starting mongodb scan")
 			log.Info("Scanning mongodb")
 			dbNames := database.MongoListDatabases()
 			for _, dbName := range dbNames {
 				res, err := database.ScanAllCollectionData(dbName)
 				if err != nil {
-					log.Fatal(err)
+					message := fmt.Errorf("database.ScanAllCollectionData:%s ", err)
+					sentry.CaptureException(message)
+					log.Error(message)
 				}
 				if len(res) != 0 {
 					result[dbName] = res
 				}
 			}
 		} else {
+			configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+			config,err := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
+			if err != nil{
+				message := fmt.Errorf("in scanner.ReadScannerConfig: %s",err)
+				sentry.CaptureException(message)
+				log.Fatal(message)
+			}
 			finalScanData := make(FinalScanData)
+			scannerMetadata, err := utils.ReadScannerMetadata()
+
+			if err != nil {
+				sentry.CaptureException(fmt.Errorf("scanall: %s", err))
+				log.Fatalf("scanall: %s", err)
+			}
+
 			dbs := dbdetection.DetectAllExistingDatabases()
-			log.Info(dbs)
+			dbStr := fmt.Sprintf("databases found: %s", strings.Join(dbs, ","))
+			sentry.CaptureMessage(dbStr)
+			log.Info(dbStr)
+
 			var postInfo utils.PostInfo
-			postInfo.Url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/setIsDatabasePresent"
+			postInfo.Url = config.DbStatusUrl
 			postInfo.Headers = make(map[string]string)
-			postInfo.Headers["request-secret"] = "aaaa"
+			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
 			data := make(map[string]string)
-			if len(dbs)==0{
+			if len(dbs) == 0 {
 				data["isThereADb"] = "false"
-			}else{
+			} else {
 				data["isThereADb"] = "true"
 			}
-			jsonData,err := json.Marshal(data)
-			if err != nil{
+			jsonData, err := json.Marshal(data)
+			if err != nil {
 				log.Fatal(err)
 			}
 			postInfo.RequestBody = jsonData
-			postInfo.CreatePostRequest()
+			resp, err := postInfo.CreatePostRequest()
+			if err != nil {
+				message := fmt.Errorf("scanall: %s", err)
+				log.Error(message)
+				sentry.CaptureException(message)
+			} else {
+				defer resp.Body.Close()
+			}
 
 			for _, dbMs := range dbs {
 				if dbMs == "mysql" {
+					sentry.CaptureMessage("Starting mysql scan")
 					allresult := make(map[string]interface{})
-
 					dbNames = database.MySqlListDatabases(nil)
 					for _, dbName := range dbNames {
-						res, err := database.ScanAllMySQLTableData(dbName,nil)
+						res, err := database.ScanAllMySQLTableData(dbName, nil)
 						if err != nil {
-							log.Fatal(err)
+							message := fmt.Errorf("in database.ScanAllMySQLTableData: %s",err)
+							log.Error(message)
+							sentry.CaptureException(message)
 						}
 						allresult[dbName] = res
 					}
 					finalScanData["mysql"] = allresult
 				} else if dbMs == "postgresql" {
+					sentry.CaptureMessage("Starting postgresql scan")
 					allresult := make(map[string]interface{})
 					dbNames := database.PostgresListDatabases(nil)
 					for _, dbName := range dbNames {
@@ -104,7 +152,9 @@ var scanAllCmd = &cobra.Command{
 						for _, schemaName := range schemaNames {
 							res, err := database.ScanAllPostgreSqlTableData(dbName, schemaName)
 							if err != nil {
-								log.Fatal(err)
+								message := fmt.Errorf("in database.ScanAllPostgreSqlTableData: %s",err)
+								log.Error(message)
+								sentry.CaptureException(message)
 							}
 							if len(res) != 0 {
 								schemaData[schemaName] = res
@@ -114,13 +164,16 @@ var scanAllCmd = &cobra.Command{
 					}
 					finalScanData["postgresql"] = allresult
 				} else if dbMs == "mongodb" {
+					sentry.CaptureMessage("Starting mongodb scan")
 					log.Info("Scanning mongodb")
 					allresult := make(map[string]interface{})
 					dbNames := database.MongoListDatabases()
 					for _, dbName := range dbNames {
 						res, err := database.ScanAllCollectionData(dbName)
 						if err != nil {
-							log.Fatal(err)
+							message := fmt.Errorf("in database.ScanAllCollectionData: %s",err)
+							log.Error(message)
+							sentry.CaptureException(message)
 						}
 						if len(res) != 0 {
 							allresult[dbName] = res
@@ -129,15 +182,17 @@ var scanAllCmd = &cobra.Command{
 					finalScanData["mongodb"] = allresult
 				}
 			}
-			jsonData,err = json.Marshal(finalScanData)
-			if err != nil{
+			jsonData, err = json.Marshal(finalScanData)
+			if err != nil {
+				sentry.CaptureException(fmt.Errorf("error in marshaling: %s",err))
 				log.Fatal(err)
 			}
-			os.WriteFile("/piidata.json",jsonData,0644)
+			os.WriteFile("/piidata.json", jsonData, 0644)
 			return
 		}
 		jsonData, err := json.Marshal(result)
 		if err != nil {
+			sentry.CaptureException(fmt.Errorf("error in marshaling: %s",err))
 			log.Fatal(err)
 		}
 		os.WriteFile("/tmp/piidata.json", jsonData, 0644)

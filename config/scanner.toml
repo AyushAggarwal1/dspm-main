@@ -10,3 +10,4 @@ mysql_host = "localhost"
 mysql_port = 3306
 target_dir = ["/"]
 collector_url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult?runtimeScanType=DSPM"
+dbstatus_url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/setIsDatabasePresent?runtimeScanType=DSPM"

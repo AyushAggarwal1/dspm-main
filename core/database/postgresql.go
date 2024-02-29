@@ -29,7 +29,10 @@ type PiiData struct {
 func ConnectToPostgres(dbName string) *gorm.DB {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	scannerPath := path.Join(configDir, "scanner.toml")
-	config := scanner.ReadScannerConfig(scannerPath)
+	config,err := scanner.ReadScannerConfig(scannerPath)
+	if err != nil{
+		log.Fatal(err)
+	}
 	userName := config.PostgreSqlUser
 	password := config.PostgreSqlPass
 	port := config.PostgreSqlPort
@@ -120,7 +123,10 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 	rulesPath := path.Join(configDir, "rules.toml")
 	scannerPath := path.Join(configDir, "scanner.toml")
 	rules := scanner.ReadDetectionRules(rulesPath)
-	scannerConfig := scanner.ReadScannerConfig(scannerPath)
+	scannerConfig,err := scanner.ReadScannerConfig(scannerPath)
+	if err != nil{
+		return nil,err
+	}
 	rowCounter := scannerConfig.RowCounter
 	samplingCounter := scannerConfig.SamplingCounter
 
@@ -192,14 +198,13 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 			log.Error(err)
 		}
 		fmt.Println(string(x))
-		config := scanner.ReadScannerConfig(configDir)
-
+	
 		var postInfo utils.PostInfo
 		postInfo.Headers = make(map[string]string)
 		// postInfo.Headers["request-secret"] = "abcd"
 		postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
 		postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
-		postInfo.Url = config.CollectorUrl
+		postInfo.Url = scannerConfig.CollectorUrl
 		postInfo.RequestBody, _ = json.Marshal(postgreSqlDataHashmap)
 		
 		resp, err := postInfo.CreatePostRequest()

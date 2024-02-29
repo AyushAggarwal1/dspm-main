@@ -101,10 +101,15 @@ type CollectionData map[string][]string
 func ScanAllCollectionData(dbName string) (CollectionData, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	scannerConfigFile := path.Join(configDir, "scanner.toml")
-	sampleSize := scanner.ReadScannerConfig(scannerConfigFile).Samplesize
-	scannerMetadata,err := utils.ReadScannerMetadata()
-	if err != nil{
-		return nil,err
+	config, err := scanner.ReadScannerConfig(scannerConfigFile)
+	if err != nil {
+		return nil, err
+	}
+
+	sampleSize := config.Samplesize
+	scannerMetadata, err := utils.ReadScannerMetadata()
+	if err != nil {
+		return nil, err
 	}
 
 	log.Info("Scanning all the collections")
@@ -155,10 +160,10 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 					}
 				}
 			}
-			if len(collectionData[collectionName]) == 0{
+			if len(collectionData[collectionName]) == 0 {
 				continue
 			}
-			
+
 			mongoDataHashmap := make(map[string]interface{})
 			mongoDataHashmap["databaseType"] = "mongodb"
 			mongoDataHashmap["databaseName"] = dbName
@@ -166,27 +171,23 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 			mongoDataHashmap["piiData"] = collectionData[collectionName]
 			mongoDataHashmap["schemaName"] = "NoSchema"
 			mongoDataHashmap["databaseServerVersion"] = "mongo-test-version"
-			
+
 			var postInfo utils.PostInfo
 			postInfo.Headers = make(map[string]string)
 			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
 			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
-
-			config := scanner.ReadScannerConfig(configDir)
 			postInfo.Url = config.CollectorUrl
-			
 			postInfo.RequestBody, _ = json.Marshal(mongoDataHashmap)
-			resp,err := postInfo.CreatePostRequest()
-			if err != nil{
-				log.Error(err)
-				continue
+			resp, err := postInfo.CreatePostRequest()
+			if err != nil {
+				return nil, err
 			}
 			defer resp.Body.Close()
 			var data []byte
-			// _,err = resp.Body.Read(data)
-			if err != nil{
-				log.Error(err)
-			}else{
+			_, err = resp.Body.Read(data)
+			if err != nil {
+				return nil, err
+			} else {
 				fmt.Println(string(data))
 				fmt.Println(resp.Status)
 				log.Info("Created post request")

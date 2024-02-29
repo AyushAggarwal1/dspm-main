@@ -133,7 +133,10 @@ func MySqlListDatabases(creds *DbCreds) []string {
 
 func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
-	config := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
+	config,err := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
+	if err != nil{
+		return nil,err
+	}
 	rdbmsRowCounter := config.RowCounter
 	samplingCounter := config.SamplingCounter
 	rules := scanner.ReadDetectionRules(path.Join(configDir, "rules.toml"))
@@ -227,7 +230,7 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 			resp, err := postInfo.CreatePostRequest()
 			
 			if err != nil {
-				log.Error(err)
+				return nil,err
 			} else {
 				defer resp.Body.Close()
 				log.Info(resp.StatusCode)
