@@ -200,21 +200,20 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 		x, err := json.Marshal(postgreSqlDataHashmap)
 		if err != nil {
 			log.Error(err)
+			return nil,fmt.Errorf("JSON marshal failed: %s",err)
 		}
-		fmt.Println(string(x))
-	
+
 		var postInfo utils.PostInfo
 		postInfo.Headers = make(map[string]string)
-		// postInfo.Headers["request-secret"] = "abcd"
 		postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
 		postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
 		postInfo.Url = scannerConfig.CollectorUrl
-		postInfo.RequestBody, _ = json.Marshal(postgreSqlDataHashmap)
+		postInfo.RequestBody= x
 		
 		resp, err := postInfo.CreatePostRequest()
 		if err != nil {
 			log.Error(err)
-			continue
+			return nil,fmt.Errorf("failed to send post request: %s",err)
 		}
 		defer resp.Body.Close()
 		var data []byte
@@ -224,7 +223,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 		} else {
 			fmt.Println(string(data))
 			fmt.Println(resp.Status)
-			log.Info("Created post request")
+			log.Info("Created postgres post request")
 		}
 	}
 	return allTableData, nil

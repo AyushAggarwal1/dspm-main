@@ -58,6 +58,7 @@ func init() {
 	showPiiData.Flags().StringP("schemaname","","","Name of the schema")
 
 	scanAllCmd.Flags().StringP("dbms","","","Specify a specific dbms to scan (mysql/mongodb/postgresql)")
+	scanAllCmd.Flags().StringP("scan_metadata","","","Base64 encoded data for launching the cleanup routine")
 
 	scanK8sCmd.Flags().StringP("configpath","","","Path to the kubeconfig file")
 

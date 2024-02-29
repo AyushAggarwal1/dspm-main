@@ -11,3 +11,4 @@ mysql_port = 3306
 target_dir = ["/"]
 collector_url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult?runtimeScanType=DSPM"
 dbstatus_url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/setIsDatabasePresent?runtimeScanType=DSPM"
+cleanup_url = "http://127.0.0.1:3000/aws/linux/start_cleanup"

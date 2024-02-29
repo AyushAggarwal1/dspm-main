@@ -29,7 +29,6 @@ var setupCmd = &cobra.Command{
 		infoMap.InstanceScanInfoId = instanceScanInfoId
 		infoMap.RequestSecret = requestSecret
 		infoMap.SaveScannerMetadata()
-
 		database.SetupDatabases()
 	},
 }
