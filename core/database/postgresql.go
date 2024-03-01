@@ -135,7 +135,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 	samplingCounter := scannerConfig.SamplingCounter
 
 	for _, tableName := range tableNames {
-		// currentTableData := make(TableData)
+		currentTableData := make(TableData)
 		log.Warn("Scanning data for the table ", tableName)
 		var tableData []map[string]interface{}
 		query := fmt.Sprintf("SELECT * FROM %s.%s ORDER BY RANDOM() LIMIT %d", schemaName, tableName, rowCounter)
@@ -183,12 +183,12 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 			log.Info("Didn't find anything in column data")
 			continue
 		}
-		// if len(columnData)!=0{
-		// 	currentTableData[tableName] = append(currentTableData[tableName],columnData)
-		// }
-		// if len(currentTableData)!=0{
-		// 	allTableData = append(allTableData,currentTableData)
-		// }
+		if len(columnData)!=0{
+			currentTableData[tableName] = append(currentTableData[tableName],columnData)
+		}
+		if len(currentTableData)!=0{
+			allTableData = append(allTableData,currentTableData)
+		}
 		postgreSqlDataHashmap := make(map[string]interface{})
 		postgreSqlDataHashmap["databaseType"] = "postgresql"
 		postgreSqlDataHashmap["databaseName"] = dbName
@@ -209,7 +209,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 		postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
 		postInfo.Url = scannerConfig.CollectorUrl
 		postInfo.RequestBody= x
-		
+		log.Info("Posting ",string(x))
 		resp, err := postInfo.CreatePostRequest()
 		if err != nil {
 			log.Error(err)

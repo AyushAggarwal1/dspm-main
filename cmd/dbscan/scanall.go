@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
@@ -9,7 +8,6 @@ import (
 	"github.com/clouddefenseai/dbscanner/pkg/dbdetection"
 	"github.com/clouddefenseai/dbscanner/pkg/utils"
 	"github.com/getsentry/sentry-go"
-	"github.com/go-playground/validator/v10"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 	"os"
@@ -26,41 +24,10 @@ type CleanupMetadata struct {
 	Region             string `json:"region" validate:"required"`
 }
 
-// scan_metadata must be a valid base64 string
-func ValidateScanMetadata(scan_metadata string) error {
-	var cleanupMetadata CleanupMetadata
-	decodedData, err := base64.StdEncoding.DecodeString(scan_metadata)
-	if err != nil {
-		return err
-	}
-	if err = json.Unmarshal(decodedData, &cleanupMetadata); err != nil {
-		return err
-	}
-	validate := validator.New()
-	if err = validate.Struct(cleanupMetadata); err != nil {
-		return err
-	}
-	return nil
-}
-
 var scanAllCmd = &cobra.Command{
 	Use:   "scanall",
 	Short: "Auto-detect and scan all the databases",
 	PreRun: func(cmd *cobra.Command, args []string) {
-		err := sentry.Init(sentry.ClientOptions{
-			Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
-			TracesSampleRate: 1.0,
-		})
-		if err != nil {
-			log.Fatalf("sentry.Init: %s", err)
-		}
-		scan_metadata, _ := cmd.Flags().GetString("scan_metadata")
-		if scan_metadata == "" {
-			log.Fatal("scan_metadata cannot be empty")
-		}
-		if err := ValidateScanMetadata(scan_metadata); err != nil {
-			log.Fatal(err)
-		}
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		var dbNames []string
@@ -73,10 +40,6 @@ var scanAllCmd = &cobra.Command{
 		if err != nil {
 			log.Fatalf("sentry.Init: %s", err)
 		}
-
-		// All validations have been made in PreRun, so we're not doing them again
-		scanMetadataBase64, _ := cmd.Flags().GetString("scan_metadata")
-		scanMetadataBytes,_ := base64.StdEncoding.DecodeString(scanMetadataBase64)
 
 		configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 		config, err := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
@@ -195,6 +158,7 @@ var scanAllCmd = &cobra.Command{
 						schemaData := make(map[string]interface{})
 						for _, schemaName := range schemaNames {
 							res, err := database.ScanAllPostgreSqlTableData(dbName, schemaName)
+
 							if err != nil {
 								message := fmt.Errorf("in database.ScanAllPostgreSqlTableData: %s", err)
 								log.Error(message)
@@ -206,58 +170,60 @@ var scanAllCmd = &cobra.Command{
 						}
 						allresult[dbName] = schemaData
 					}
+
 					finalScanData["postgresql"] = allresult
-				} else if dbMs == "mongodb" {
-					sentry.CaptureMessage("Starting mongodb scan")
-					log.Info("Scanning mongodb")
-					allresult := make(map[string]interface{})
-					dbNames := database.MongoListDatabases()
-					for _, dbName := range dbNames {
-						res, err := database.ScanAllCollectionData(dbName)
-						if err != nil {
-							message := fmt.Errorf("in database.ScanAllCollectionData: %s", err)
-							log.Error(message)
-							sentry.CaptureException(message)
-						}
-						if len(res) != 0 {
-							allresult[dbName] = res
-						}
-					}
-					finalScanData["mongodb"] = allresult
 				}
+				// else if dbMs == "mongodb" {
+				// 	sentry.CaptureMessage("Starting mongodb scan")
+				// 	log.Info("Scanning mongodb")
+				// 	allresult := make(map[string]interface{})
+				// 	dbNames := database.MongoListDatabases()
+				// 	for _, dbName := range dbNames {
+				// 		res, err := database.ScanAllCollectionData(dbName)
+				// 		if err != nil {
+				// 			message := fmt.Errorf("in database.ScanAllCollectionData: %s", err)
+				// 			log.Error(message)
+				// 			sentry.CaptureException(message)
+				// 		}
+				// 		if len(res) != 0 {
+				// 			allresult[dbName] = res
+				// 		}
+				// 	}
+				// 	finalScanData["mongodb"] = allresult
+				// }
 			}
 			jsonData, err = json.Marshal(finalScanData)
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("error in marshaling: %s", err))
 				log.Fatal(err)
 			}
-			os.WriteFile("/piidata.json", jsonData, 0644)
-			return
-		}
-		jsonData, err := json.Marshal(result)
-		if err != nil {
-			sentry.CaptureException(fmt.Errorf("error in marshaling: %s", err))
-			log.Fatal(err)
+			os.WriteFile("/tmp/piidata.json", jsonData, 0644)
+
+			var newPostInfo utils.PostInfo
+			newPostInfo.Url = config.CleanupUrl
+			newPostInfo.Headers = make(map[string]string)
+			postData := make(map[string]string)
+			postData["requestSecret"] = scannerMetadata.RequestSecret
+			postData["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+			postDataBytes, err := json.Marshal(postData)
+			if err != nil {
+				sentry.CaptureException(fmt.Errorf("final marshaling failed"))
+				log.Fatal(err)
+			}
+			newPostInfo.RequestBody = postDataBytes
+			resp, err = newPostInfo.CreatePostRequest()
+			if err != nil {
+				sentry.CaptureException(fmt.Errorf("failed to start cleanup task"))
+				log.Fatal(err)
+			}
+			var receivedData []byte
+			_, err = resp.Body.Read(receivedData)
+			if err != nil {
+				sentry.CaptureException(err)
+				log.Fatal(err)
+			}
+			log.Info(string(receivedData))
 		}
 
-		var postInfo utils.PostInfo
-		postInfo.Url = config.CleanupUrl
-		postInfo.RequestBody = scanMetadataBytes
-		postInfo.Headers = make(map[string]string)
-		resp,err := postInfo.CreatePostRequest()
-		if err != nil{
-			sentry.CaptureException(err)
-			log.Error(err)
-		}else{
-			var data []byte
-			defer resp.Body.Close()
-			_,err := resp.Body.Read(data)
-			if err != nil{
-				log.Error(err)
-			}else{
-				log.Info(string(data))
-			}
-		}
-		os.WriteFile("/tmp/piidata.json", jsonData, 0644)
 	},
 }
