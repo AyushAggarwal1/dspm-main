@@ -251,7 +251,9 @@ func SetupDatabases()  {
 	if err != nil{
 		log.Fatalf("sentry.Init: %s",err)
 	}
+	sentry.CaptureMessage("Starting to setup databases")
 	for _,dbName := range dbs{
+		sentry.CaptureMessage(fmt.Sprintf("Found the database: %s",dbName))
 		if dbName == "mysql"{
 			err := setupMysql()
 			if err != nil{
