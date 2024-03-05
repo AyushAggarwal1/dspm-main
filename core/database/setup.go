@@ -245,7 +245,7 @@ func setupPostgreSql() (string, error) {
 func SetupDatabases()  {
 	dbs := dbdetection.DetectAllExistingDatabases()
 	err := sentry.Init(sentry.ClientOptions{
-		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
+		Dsn:              "https://1e7ca6904197d1713b353c406856dd4b@o1164134.ingest.us.sentry.io/4506858350444545",
 		TracesSampleRate: 1.0,
 	})
 	if err != nil{
