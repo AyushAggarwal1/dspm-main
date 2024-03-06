@@ -39,7 +39,7 @@ func MongoListDatabases() []string {
 
 	filter := bson.D{
 		{"name", bson.D{
-			{"$not", primitive.Regex{Pattern: "^(admin|config|local|test)$", Options: "i"}},
+			{"$not", primitive.Regex{Pattern: "^(admin|config|local|test|pritunl)$", Options: "i"}},
 		}},
 	}
 	databases, err := client.ListDatabaseNames(context.Background(), filter)

@@ -25,7 +25,7 @@ var setupCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		err := sentry.Init(sentry.ClientOptions{
-			Dsn:              "https://1e7ca6904197d1713b353c406856dd4b@o1164134.ingest.us.sentry.io/4506858350444545",
+			Dsn:              "https://dd1b78ec77b5b8552ddb39550cb341c7@o1164134.ingest.us.sentry.io/4506859192254464",
 			TracesSampleRate: 1.0,
 		})
 		if err != nil{

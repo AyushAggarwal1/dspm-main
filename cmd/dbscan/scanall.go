@@ -34,7 +34,7 @@ var scanAllCmd = &cobra.Command{
 		result := make(map[string]interface{})
 		dbms, _ := cmd.Flags().GetString("dbms")
 		err := sentry.Init(sentry.ClientOptions{
-			Dsn:              "https://1e7ca6904197d1713b353c406856dd4b@o1164134.ingest.us.sentry.io/4506858350444545",
+			Dsn:              "https://dd1b78ec77b5b8552ddb39550cb341c7@o1164134.ingest.us.sentry.io/4506859192254464",
 			TracesSampleRate: 1.0,
 		})
 		if err != nil {
@@ -173,25 +173,26 @@ var scanAllCmd = &cobra.Command{
 					}
 
 					finalScanData["postgresql"] = allresult
+				}else if dbMs == "mongodb" {
+					sentry.CaptureMessage("Starting mongodb scan")
+					log.Info("Scanning mongodb")
+					allresult := make(map[string]interface{})
+					dbNames := database.MongoListDatabases()
+					
+					for _, dbName := range dbNames {
+						log.Info(dbName)
+						res, err := database.ScanAllCollectionData(dbName)
+						if err != nil {
+							message := fmt.Errorf("in database.ScanAllCollectionData: %s", err)
+							log.Error(message)
+							sentry.CaptureException(message)
+						}
+						if len(res) != 0 {
+							allresult[dbName] = res
+						}
+					}
+					finalScanData["mongodb"] = allresult
 				}
-				// else if dbMs == "mongodb" {
-				// 	sentry.CaptureMessage("Starting mongodb scan")
-				// 	log.Info("Scanning mongodb")
-				// 	allresult := make(map[string]interface{})
-				// 	dbNames := database.MongoListDatabases()
-				// 	for _, dbName := range dbNames {
-				// 		res, err := database.ScanAllCollectionData(dbName)
-				// 		if err != nil {
-				// 			message := fmt.Errorf("in database.ScanAllCollectionData: %s", err)
-				// 			log.Error(message)
-				// 			sentry.CaptureException(message)
-				// 		}
-				// 		if len(res) != 0 {
-				// 			allresult[dbName] = res
-				// 		}
-				// 	}
-				// 	finalScanData["mongodb"] = allresult
-				// }
 			}
 			jsonData, err = json.Marshal(finalScanData)
 			if err != nil {
