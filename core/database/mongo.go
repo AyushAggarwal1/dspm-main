@@ -168,11 +168,12 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 				continue
 			}
 
+			
 			mongoDataHashmap := make(map[string]interface{})
 			mongoDataHashmap["databaseType"] = "mongodb"
 			mongoDataHashmap["databaseName"] = dbName
 			mongoDataHashmap["tableName"] = collectionName
-			mongoDataHashmap["piiData"] = collectionData[collectionName]
+			mongoDataHashmap["piiData"] = collectionData
 			mongoDataHashmap["schemaName"] = "NoSchema"
 			mongoDataHashmap["databaseServerVersion"] = mongoVersion
 

@@ -127,6 +127,7 @@ var scanAllCmd = &cobra.Command{
 			}
 			postInfo.RequestBody = jsonData
 			resp, err := postInfo.CreatePostRequest()
+			sentry.CaptureMessage(string(jsonData))
 			if err != nil {
 				message := fmt.Errorf("scanall: %s", err)
 				log.Error(message)
@@ -199,8 +200,11 @@ var scanAllCmd = &cobra.Command{
 				sentry.CaptureException(fmt.Errorf("error in marshaling: %s", err))
 				log.Fatal(err)
 			}
-			os.WriteFile("/tmp/piidata.json", jsonData, 0644)
 
+			
+
+			os.WriteFile("/tmp/piidata.json", jsonData, 0644)
+			sentry.CaptureMessage("DSPM scanning is now complete")
 			var newPostInfo utils.PostInfo
 			newPostInfo.Url = config.CleanupUrl
 			newPostInfo.Headers = make(map[string]string)
@@ -214,6 +218,7 @@ var scanAllCmd = &cobra.Command{
 			}
 			newPostInfo.RequestBody = postDataBytes
 			resp, err = newPostInfo.CreatePostRequest()
+			
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("failed to start cleanup task"))
 				log.Fatal(err)
