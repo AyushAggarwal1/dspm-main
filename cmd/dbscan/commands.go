@@ -51,6 +51,7 @@ func init() {
 
 	setupCmd.Flags().StringP("request_secret","","","Request secret for sending post requests to the backend")
 	setupCmd.Flags().StringP("instance_scan_info_id","","","Instance scan info id for the current scan")
+	setupCmd.Flags().StringP("instance_name","","","Name of the dspm scanner instance")
 
 	showPiiData.Flags().StringP("dbms","d","","Specify a database management system (mongodb/mysql/postgresql)")
 	showPiiData.Flags().StringP("dbname","","","Name of the database")

@@ -16,10 +16,13 @@ var setupCmd = &cobra.Command{
 	PreRun: func(cmd *cobra.Command, args []string) {
 		instanceScanInfoId, _ := cmd.Flags().GetString("instance_scan_info_id")
 		requestSecret, _ := cmd.Flags().GetString("request_secret")
+		instanceName,_ := cmd.Flags().GetString("instance_name")
 		if instanceScanInfoId == "" {
 			log.Fatal("instance_scan_info_id cannot be empty")
 		} else if requestSecret == "" {
 			log.Fatal("request_secret cannot be empty")
+		}else if instanceName == ""{
+			log.Fatal("instance_name cannot be empty")
 		}
 
 	},
@@ -35,16 +38,20 @@ var setupCmd = &cobra.Command{
 
 		instanceScanInfoId, _ := cmd.Flags().GetString("instance_scan_info_id")
 		requestSecret, _ := cmd.Flags().GetString("request_secret")
-
+		instanceName ,_ := cmd.Flags().GetString("instance_name")
 		var infoMap utils.ScannerMetadata
 		infoMap.InstanceScanInfoId = instanceScanInfoId
 		infoMap.RequestSecret = requestSecret
-
+		infoMap.InstanceName = instanceName
 		sentry.CaptureMessage("Saving scanner metadata")
 		if err = infoMap.SaveScannerMetadata(); err != nil{
 			sentry.CaptureException(fmt.Errorf("error in saving scan metadata: %s",err))
 		}
 		
-		database.SetupDatabases()
+		if err = database.SetupDatabases(); err != nil{
+			sentry.CaptureException(fmt.Errorf("SetupDatabases failed, starting cleanup"));
+			utils.StartCleanup()
+		}
+
 	},
 }

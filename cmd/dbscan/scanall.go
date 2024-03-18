@@ -38,6 +38,7 @@ var scanAllCmd = &cobra.Command{
 			TracesSampleRate: 1.0,
 		})
 		if err != nil {
+			utils.StartCleanup()
 			log.Fatalf("sentry.Init: %s", err)
 		}
 
@@ -46,6 +47,7 @@ var scanAllCmd = &cobra.Command{
 		if err != nil {
 			message := fmt.Errorf("in scanner.ReadScannerConfig: %s", err)
 			sentry.CaptureException(message)
+			utils.StartCleanup()
 			log.Fatal(message)
 		}
 
@@ -101,6 +103,7 @@ var scanAllCmd = &cobra.Command{
 
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("scanall: %s", err))
+				utils.StartCleanup()
 				log.Fatalf("scanall: %s", err)
 			}
 
@@ -110,7 +113,7 @@ var scanAllCmd = &cobra.Command{
 			log.Info(dbStr)
 
 			var postInfo utils.PostInfo
-			postInfo.Url = config.DbStatusUrl
+			postInfo.Url = os.Getenv("CD_HOST")+config.DbStatusUrl
 			postInfo.Headers = make(map[string]string)
 			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
 			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
@@ -123,6 +126,7 @@ var scanAllCmd = &cobra.Command{
 			jsonData, err := json.Marshal(data)
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("error in marshaling: %s",err))
+				utils.StartCleanup()
 				log.Fatal(err)
 			}
 			postInfo.RequestBody = jsonData
@@ -198,22 +202,28 @@ var scanAllCmd = &cobra.Command{
 			jsonData, err = json.Marshal(finalScanData)
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("error in marshaling: %s", err))
+				utils.StartCleanup()
 				log.Fatal(err)
 			}
 
-			
 
 			os.WriteFile("/tmp/piidata.json", jsonData, 0644)
 			sentry.CaptureMessage("DSPM scanning is now complete")
 			var newPostInfo utils.PostInfo
-			newPostInfo.Url = config.CleanupUrl
+			newPostInfo.Url = os.Getenv("CD_HOST")+config.CleanupUrl
 			newPostInfo.Headers = make(map[string]string)
 			postData := make(map[string]string)
 			postData["requestSecret"] = scannerMetadata.RequestSecret
 			postData["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+			postData["dspmScannerInstanceName"] = scannerMetadata.InstanceName
+
 			postDataBytes, err := json.Marshal(postData)
+			sentry.CaptureMessage(fmt.Sprintf("Posting to %s",newPostInfo.Url))
+			sentry.CaptureMessage(fmt.Sprintf("Sending data: %s",string(postDataBytes)))
+			
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("final marshaling failed"))
+				utils.StartCleanup()
 				log.Fatal(err)
 			}
 			newPostInfo.RequestBody = postDataBytes
@@ -221,12 +231,14 @@ var scanAllCmd = &cobra.Command{
 			
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("failed to start cleanup task"))
+				utils.StartCleanup()
 				log.Fatal(err)
 			}
 			var receivedData []byte
 			_, err = resp.Body.Read(receivedData)
 			if err != nil {
 				sentry.CaptureException(err)
+				utils.StartCleanup()
 				log.Fatal(err)
 			}
 			log.Info(string(receivedData))

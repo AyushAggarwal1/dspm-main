@@ -534,6 +534,11 @@ func GetDatabases(kubeconfigPath string) (map[string]bool, error) {
 	return databases, nil
 }
 
+type EnvVarData struct{
+	Name string
+	Value string
+}
+
 func StartKubernetesScan(kubeconfigPath string) error {
 	log.Info("Starting kubernetes scan..")
 	client, err := k8s.CreateClient(kubeconfigPath)
@@ -560,82 +565,93 @@ func StartKubernetesScan(kubeconfigPath string) error {
 		}
 		for _, pod := range pods.Items {
 			for _, container := range pod.Spec.Containers {
-				envVars := container.Env
-				for _, envVar := range envVars {
-					if envVar.Name == "MYSQL_ROOT_PASSWORD" {
-						mysqlPassword := envVar.Value
-						command := []string{"mysqldump", "--password=" + mysqlPassword, "--all-databases"}
-						req := client.CoreV1().RESTClient().Post().Resource("pods").Name(pod.Name).Namespace(namespace).SubResource("exec").VersionedParams(
-							&v1.PodExecOptions{
-								Container: container.Name,
-								Command:   command,
-								Stdin:     false,
-								Stdout:    true,
-								Stderr:    true,
-								TTY:       false,
-							}, scheme.ParameterCodec,
-						)
-						executor, err := remotecommand.NewSPDYExecutor(config, "POST", req.URL())
-						if err != nil {
-							log.Error(err)
-						}
-						dbDump, err := os.Create("/tmp/mysql.dump")
-						if err != nil {
-							log.Error(err)
-						}
-						err = executor.StreamWithContext(context.Background(), remotecommand.StreamOptions{
-							Stderr: os.Stderr,
-							Stdout: dbDump,
-						})
-						if err != nil {
-							log.Error(err)
-						}
-						err = CreateMysqlDebugPod(config, container.Image)
-						if err != nil {
-							log.Error("Error creating pods: ", err)
-						}
-					} else if envVar.Name == "POSTGRES_PASSWORD" {
-						// postgresPassword := envVar.Value
-						command := []string{"pg_dumpall", "--username=postgres",}
-						req := client.CoreV1().RESTClient().Post().Resource("pods").Name(pod.Name).Namespace(namespace).SubResource("exec").VersionedParams(
-							&v1.PodExecOptions{
-								Container: container.Name,
-								Command:   command,
-								Stdin:     false,
-								Stdout:    true,
-								Stderr:    true,
-								TTY:       false,
-							}, scheme.ParameterCodec,
-						)
-						executor, err := remotecommand.NewSPDYExecutor(config, "POST", req.URL())
-						if err != nil {
-							log.Error(err)
-						}
-						dbDump, err := os.Create("/tmp/postgres.dump")
-						if err != nil {
-							log.Error(err)
-						}
-						err = executor.StreamWithContext(context.Background(), remotecommand.StreamOptions{
-							Stderr: os.Stderr,
-							Stdout: dbDump,
-						})
-						if err != nil {
-							log.Error(err)
-						}
-						err = CreatePostgreSqlDebugPod(config, container.Image)
-						if err != nil {
-							log.Error("Error creating pods: ", err)
-						}
-						// Create postgresql pod
-						// err = CreatePostgreSqlDebugPod(config, container.Image)
-						// if err != nil {
-						// 	log.Error("Error creating pods: ", err)
-						// }
+				imageName := container.Image
+				if strings.Contains(imageName,"mongo"){
+					log.Info("Found mongodb")
+					log.Debug(config)
+					var scanParams ScanParams
+					if err := scanParams.StartMongodbScan(); err != nil{
+						return err
 					}
-
+					
 				}
+				
+				// for _, envVar := range envVars {
+				// 	if envVar.Name == "MYSQL_ROOT_PASSWORD" {
+				// 		mysqlPassword := envVar.Value
+				// 		command := []string{"mysqldump", "--password=" + mysqlPassword, "--all-databases"}
+						// req := client.CoreV1().RESTClient().Post().Resource("pods").Name(pod.Name).Namespace(namespace).SubResource("exec").VersionedParams(
+				// 			&v1.PodExecOptions{
+				// 				Container: container.Name,
+				// 				Command:   command,
+				// 				Stdin:     false,
+				// 				Stdout:    true,
+				// 				Stderr:    true,
+				// 				TTY:       false,
+				// 			}, scheme.ParameterCodec,
+				// 		)
+				// 		executor, err := remotecommand.NewSPDYExecutor(config, "POST", req.URL())
+				// 		if err != nil {
+				// 			log.Error(err)
+				// 		}
+				// 		dbDump, err := os.Create("/tmp/mysql.dump")
+				// 		if err != nil {
+				// 			log.Error(err)
+				// 		}
+				// 		err = executor.StreamWithContext(context.Background(), remotecommand.StreamOptions{
+				// 			Stderr: os.Stderr,
+				// 			Stdout: dbDump,
+				// 		})
+				// 		if err != nil {
+				// 			log.Error(err)
+				// 		}
+				// 		err = CreateMysqlDebugPod(config, container.Image)
+				// 		if err != nil {
+				// 			log.Error("Error creating pods: ", err)
+				// 		}
+				// 	} else if envVar.Name == "POSTGRES_PASSWORD" {
+				// 		// postgresPassword := envVar.Value
+				// 		command := []string{"pg_dumpall", "--username=postgres",}
+				// 		req := client.CoreV1().RESTClient().Post().Resource("pods").Name(pod.Name).Namespace(namespace).SubResource("exec").VersionedParams(
+				// 			&v1.PodExecOptions{
+				// 				Container: container.Name,
+				// 				Command:   command,
+				// 				Stdin:     false,
+				// 				Stdout:    true,
+				// 				Stderr:    true,
+				// 				TTY:       false,
+				// 			}, scheme.ParameterCodec,
+				// 		)
+				// 		executor, err := remotecommand.NewSPDYExecutor(config, "POST", req.URL())
+				// 		if err != nil {
+				// 			log.Error(err)
+				// 		}
+				// 		dbDump, err := os.Create("/tmp/postgres.dump")
+				// 		if err != nil {
+				// 			log.Error(err)
+				// 		}
+				// 		err = executor.StreamWithContext(context.Background(), remotecommand.StreamOptions{
+				// 			Stderr: os.Stderr,
+				// 			Stdout: dbDump,
+				// 		})
+				// 		if err != nil {
+				// 			log.Error(err)
+				// 		}
+				// 		err = CreatePostgreSqlDebugPod(config, container.Image)
+				// 		if err != nil {
+				// 			log.Error("Error creating pods: ", err)
+				// 		}
+				// 		// Create postgresql pod
+				// 		// err = CreatePostgreSqlDebugPod(config, container.Image)
+				// 		// if err != nil {
+				// 		// 	log.Error("Error creating pods: ", err)
+				// 		// }
+				// 	}
+
+				// }
 			}
 		}
 	}
 	return nil
 }
+

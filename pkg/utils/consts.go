@@ -8,4 +8,5 @@ const METADATA_PATH = "/tmp/cdinfo.json"
 type ScannerMetadata struct{
 	RequestSecret string `json:"request_secret"`;
 	InstanceScanInfoId string `json:"instance_scan_info_id"`
+	InstanceName string `json:"instance_name"`
 }

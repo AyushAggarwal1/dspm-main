@@ -42,3 +42,10 @@ func ScanAllDatabases() {
 		}
 	}
 }
+
+// Today I tested an approach for Azure DSPM. Instead of creating an Azure Virtual Machine
+// Image, we'll be first creating a snapshot and using that snapshot, we can create disks.
+// There will be one root disk and other will be just attached disks. Using that root disk,
+// we can directly launch a new virtual machine where we'll be downloading dbscanner
+// for further processing. Apart from that, I'm studying Azure IAM because I'm not familiar
+// with it.

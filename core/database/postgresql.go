@@ -207,7 +207,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 		postInfo.Headers = make(map[string]string)
 		postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
 		postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
-		postInfo.Url = scannerConfig.CollectorUrl
+		postInfo.Url = os.Getenv("CD_HOST")+scannerConfig.CollectorUrl
 		postInfo.RequestBody= x
 		log.Info("Posting ",string(x))
 		resp, err := postInfo.CreatePostRequest()

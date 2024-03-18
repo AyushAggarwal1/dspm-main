@@ -242,7 +242,7 @@ func setupPostgreSql() (string, error) {
 	return "", nil
 }
 
-func SetupDatabases()  {
+func SetupDatabases() error{
 	dbs := dbdetection.DetectAllExistingDatabases()
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:              "https://dd1b78ec77b5b8552ddb39550cb341c7@o1164134.ingest.us.sentry.io/4506859192254464",
@@ -260,6 +260,7 @@ func SetupDatabases()  {
 				message := fmt.Errorf("SetupDatabases(mysql): %s",err)
 				sentry.CaptureException(message)
 				log.Error(message)
+				return message
 			}else{
 				message := "Started MySQL daemon"
 				log.Info(message)
@@ -271,6 +272,7 @@ func SetupDatabases()  {
 				message := fmt.Errorf("SetupDatabases(postgres): %s",err)
 				log.Error(message)
 				sentry.CaptureException(message)
+				return message
 			}else{
 				message := "Started PostgreSQL daemon"
 				log.Info(message)
@@ -282,6 +284,7 @@ func SetupDatabases()  {
 				message := fmt.Errorf("SetupDatabase(mongodb): %s",err)
 				log.Error(message)
 				sentry.CaptureException(message)
+				return message
 			}else{
 				message := "Started MongoDB daemon"
 				log.Info(message)
@@ -289,4 +292,5 @@ func SetupDatabases()  {
 			}
 		}
 	}
+	return nil
 }

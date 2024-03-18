@@ -229,7 +229,7 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 			postInfo.Headers = make(map[string]string)
 			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
 			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
-			postInfo.Url = config.CollectorUrl
+			postInfo.Url = os.Getenv("CD_HOST")+config.CollectorUrl
 			postInfo.RequestBody, _ = json.Marshal(mysqlDataHashmap)
 			
 			resp, err := postInfo.CreatePostRequest()

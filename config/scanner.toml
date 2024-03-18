@@ -9,6 +9,6 @@ mysql_password = "abcd"
 mysql_host = "localhost"
 mysql_port = 3306
 target_dir = ["/"]
-collector_url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/uploadRuntimeScanResult?runtimeScanType=DSPM"
-dbstatus_url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanResult/setIsDatabasePresent"
-cleanup_url = "https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/terminateDspmScan"
+collector_url = "/awsDspmScanResult/uploadRuntimeScanResult?runtimeScanType=DSPM"
+dbstatus_url = "/awsDspmScanResult/setIsDatabasePresent"
+cleanup_url = "/awsDspmScanInfo/routeToAwsDspmCleanUpJob"
