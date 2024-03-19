@@ -39,6 +39,7 @@ func init() {
 	rootCmd.AddCommand(getK8sDbsCmd)
 	rootCmd.AddCommand(scanK8sCmd)
 	rootCmd.AddCommand(testCmd)
+	rootCmd.AddCommand(setupGcpCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	
@@ -53,12 +54,17 @@ func init() {
 	setupCmd.Flags().StringP("instance_scan_info_id","","","Instance scan info id for the current scan")
 	setupCmd.Flags().StringP("instance_name","","","Name of the dspm scanner instance")
 
+	setupGcpCmd.Flags().StringP("computeMachineScanInfoId","","","GCP Compute Machine scan info id")
+	setupGcpCmd.Flags().StringP("requestSecret","","","Request secret for sending requests to the backend")
+	setupGcpCmd.Flags().StringP("dspmScannerInstanceName","","","Name of the Compute Engine instance")
+
 	showPiiData.Flags().StringP("dbms","d","","Specify a database management system (mongodb/mysql/postgresql)")
 	showPiiData.Flags().StringP("dbname","","","Name of the database")
 	showPiiData.Flags().StringP("tablename","","","Name of the table/collection")
 	showPiiData.Flags().StringP("schemaname","","","Name of the schema")
 
 	scanAllCmd.Flags().StringP("dbms","","","Specify a specific dbms to scan (mysql/mongodb/postgresql)")
+	
 	scanK8sCmd.Flags().StringP("configpath","","","Path to the kubeconfig file")
 
 	getK8sDbsCmd.Flags().StringP("configpath","","","Path to the kubeconfig file")

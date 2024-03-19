@@ -134,16 +134,14 @@ func MySqlListDatabases(creds *DbCreds) []string {
 func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	config,err := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
+	cloudEnv := os.Getenv("CLOUD_ENV")
 	if err != nil{
 		return nil,err
 	}
 	rdbmsRowCounter := config.RowCounter
 	samplingCounter := config.SamplingCounter
 	rules := scanner.ReadDetectionRules(path.Join(configDir, "rules.toml"))
-	scannerMetadata, err := utils.ReadScannerMetadata()
-	if err != nil {
-		return nil, err
-	}
+
 	var allTableData []TableData
 	var db *gorm.DB
 
@@ -226,10 +224,26 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 			allTableData = append(allTableData, currentTableData)
 
 			var postInfo utils.PostInfo
-			postInfo.Headers = make(map[string]string)
-			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
-			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
-			postInfo.Url = os.Getenv("CD_HOST")+config.CollectorUrl
+			
+			if cloudEnv == "AWS"{
+				scannerMetadata,err := utils.ReadScannerMetadata()
+				if err != nil{
+					return nil,err
+				}
+				postInfo.Headers = make(map[string]string)
+				postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+				postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+				postInfo.Url = os.Getenv("CD_HOST")+config.CollectorUrl
+			}else if cloudEnv == "GCP"{
+				gcpScannerMetadata,err := utils.ReadGcpScannerMetadata()
+				if err != nil{
+					return nil,err
+				}
+				postInfo.Headers = make(map[string]string)
+				postInfo.Headers["request-secret"] = gcpScannerMetadata.RequestSecret
+				postInfo.Headers["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
+				postInfo.Url = os.Getenv("CD_HOST")+config.GcpCollectorUrl
+			}
 			postInfo.RequestBody, _ = json.Marshal(mysqlDataHashmap)
 			
 			resp, err := postInfo.CreatePostRequest()

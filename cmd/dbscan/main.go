@@ -8,10 +8,13 @@ import (
 
 var ConfigDir string
 var HostAddress string
+var CloudEnv string
 
 func checkEnvVars() {
 	ConfigDir = os.Getenv("DBSCANNER_CONFIGDIR")
 	HostAddress = os.Getenv("CD_HOST")
+	CloudEnv = os.Getenv("CLOUD_ENV")
+
 	if ConfigDir == ""{
 		log.Error("Error! Environment variable DBSCANNER_CONFIGDIR not found")
 		utils.StartCleanup()
@@ -19,6 +22,11 @@ func checkEnvVars() {
 	}
 	if HostAddress == ""{
 		log.Error("Error! Environment variable CD_HOST not found")
+		utils.StartCleanup()
+		os.Exit(1)
+	}
+	if CloudEnv == ""{
+		log.Error("Error! Environment variable CLOUD_ENV not found")
 		utils.StartCleanup()
 		os.Exit(1)
 	}

@@ -29,8 +29,8 @@ type PiiData struct {
 func ConnectToPostgres(dbName string) *gorm.DB {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	scannerPath := path.Join(configDir, "scanner.toml")
-	config,err := scanner.ReadScannerConfig(scannerPath)
-	if err != nil{
+	config, err := scanner.ReadScannerConfig(scannerPath)
+	if err != nil {
 		log.Fatal(err)
 	}
 	userName := config.PostgreSqlUser
@@ -109,15 +109,12 @@ func PostgresListDatabases(creds *DbCreds) []string {
 
 func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) {
 	var query string
-	scannerMetadata, err := utils.ReadScannerMetadata()
-	if err != nil {
-		return nil, err
-	}
+	cloudEnv := os.Getenv("CLOUD_ENV")
 	db := ConnectToPostgres(dbName)
 	defer DisconnectPostgres(db)
-	dbVersion,err := GetPostgresVersion(db)
-	if err != nil{
-		return nil,err
+	dbVersion, err := GetPostgresVersion(db)
+	if err != nil {
+		return nil, err
 	}
 	var tableNames []string
 	query = fmt.Sprintf("SELECT table_name FROM information_schema.tables WHERE table_schema='%s'", schemaName)
@@ -127,9 +124,9 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 	rulesPath := path.Join(configDir, "rules.toml")
 	scannerPath := path.Join(configDir, "scanner.toml")
 	rules := scanner.ReadDetectionRules(rulesPath)
-	scannerConfig,err := scanner.ReadScannerConfig(scannerPath)
-	if err != nil{
-		return nil,err
+	scannerConfig, err := scanner.ReadScannerConfig(scannerPath)
+	if err != nil {
+		return nil, err
 	}
 	rowCounter := scannerConfig.RowCounter
 	samplingCounter := scannerConfig.SamplingCounter
@@ -183,11 +180,11 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 			log.Info("Didn't find anything in column data")
 			continue
 		}
-		if len(columnData)!=0{
-			currentTableData[tableName] = append(currentTableData[tableName],columnData)
+		if len(columnData) != 0 {
+			currentTableData[tableName] = append(currentTableData[tableName], columnData)
 		}
-		if len(currentTableData)!=0{
-			allTableData = append(allTableData,currentTableData)
+		if len(currentTableData) != 0 {
+			allTableData = append(allTableData, currentTableData)
 		}
 		postgreSqlDataHashmap := make(map[string]interface{})
 		postgreSqlDataHashmap["databaseType"] = "postgresql"
@@ -196,24 +193,40 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 		postgreSqlDataHashmap["schemaName"] = schemaName
 		postgreSqlDataHashmap["piiData"] = columnData
 		postgreSqlDataHashmap["databaseServerVersion"] = dbVersion
-		
+
 		x, err := json.Marshal(postgreSqlDataHashmap)
 		if err != nil {
 			log.Error(err)
-			return nil,fmt.Errorf("JSON marshal failed: %s",err)
+			return nil, fmt.Errorf("JSON marshal failed: %s", err)
 		}
 
 		var postInfo utils.PostInfo
-		postInfo.Headers = make(map[string]string)
-		postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
-		postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
-		postInfo.Url = os.Getenv("CD_HOST")+scannerConfig.CollectorUrl
-		postInfo.RequestBody= x
-		log.Info("Posting ",string(x))
+
+		if cloudEnv == "AWS"{
+			scannerMetadata,err := utils.ReadScannerMetadata()
+			if err != nil{
+				return nil,err
+			}
+			postInfo.Headers = make(map[string]string)
+			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+			postInfo.Url = os.Getenv("CD_HOST") + scannerConfig.CollectorUrl
+		}else if cloudEnv == "GCP"{
+			gcpScannerMetadata,err := utils.ReadGcpScannerMetadata()
+			if err != nil{
+				return nil,err
+			}
+			postInfo.Headers = make(map[string]string)
+			postInfo.Headers["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
+			postInfo.Headers["request-secret"] = gcpScannerMetadata.RequestSecret
+			postInfo.Url = os.Getenv("CD_HOST")+scannerConfig.GcpCollectorUrl
+		}
+		postInfo.RequestBody = x
+		log.Info("Posting ", string(x))
 		resp, err := postInfo.CreatePostRequest()
 		if err != nil {
 			log.Error(err)
-			return nil,fmt.Errorf("failed to send post request: %s",err)
+			return nil, fmt.Errorf("failed to send post request: %s", err)
 		}
 		defer resp.Body.Close()
 		var data []byte

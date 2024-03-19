@@ -12,3 +12,6 @@ target_dir = ["/"]
 collector_url = "/awsDspmScanResult/uploadRuntimeScanResult?runtimeScanType=DSPM"
 dbstatus_url = "/awsDspmScanResult/setIsDatabasePresent"
 cleanup_url = "/awsDspmScanInfo/routeToAwsDspmCleanUpJob"
+gcp_dbstatus_url = "/gcpDspmScanResult/setIsDatabasePresent"
+gcp_cleanup_url = "/gcpDspmScanControls/routeToGcpDspmCleanUpJob"
+gcp_collector_url = "/gcpDspmScanResult/uploadRuntimeScanResult?runtimeScanType=DSPM"

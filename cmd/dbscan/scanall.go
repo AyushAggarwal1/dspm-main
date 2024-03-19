@@ -33,6 +33,7 @@ var scanAllCmd = &cobra.Command{
 		var dbNames []string
 		result := make(map[string]interface{})
 		dbms, _ := cmd.Flags().GetString("dbms")
+		cloudEnv := os.Getenv("CLOUD_ENV")
 		err := sentry.Init(sentry.ClientOptions{
 			Dsn:              "https://dd1b78ec77b5b8552ddb39550cb341c7@o1164134.ingest.us.sentry.io/4506859192254464",
 			TracesSampleRate: 1.0,
@@ -99,12 +100,23 @@ var scanAllCmd = &cobra.Command{
 			}
 		} else {
 			finalScanData := make(FinalScanData)
-			scannerMetadata, err := utils.ReadScannerMetadata()
+			var scannerMetadata *utils.ScannerMetadata
+			var gcpScannerMetadata *utils.GcpScannerMetadata
 
-			if err != nil {
-				sentry.CaptureException(fmt.Errorf("scanall: %s", err))
-				utils.StartCleanup()
-				log.Fatalf("scanall: %s", err)
+			if cloudEnv == "AWS" {
+				scannerMetadata, err = utils.ReadScannerMetadata()
+				if err != nil {
+					sentry.CaptureException(fmt.Errorf("scanall: %s", err))
+					utils.StartCleanup()
+					log.Fatalf("scanall: %s", err)
+				}
+			} else if cloudEnv == "GCP" {
+				gcpScannerMetadata, err = utils.ReadGcpScannerMetadata()
+				if err != nil {
+					sentry.CaptureException(fmt.Errorf("scanall: %s", err))
+					utils.StartCleanup()
+					log.Fatalf("scanall: %s", err)
+				}
 			}
 
 			dbs := dbdetection.DetectAllExistingDatabases()
@@ -113,10 +125,17 @@ var scanAllCmd = &cobra.Command{
 			log.Info(dbStr)
 
 			var postInfo utils.PostInfo
-			postInfo.Url = os.Getenv("CD_HOST")+config.DbStatusUrl
-			postInfo.Headers = make(map[string]string)
-			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
-			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+			if cloudEnv == "AWS"{
+				postInfo.Url = os.Getenv("CD_HOST") + config.DbStatusUrl
+				postInfo.Headers = make(map[string]string)
+				postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+				postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+			}else if cloudEnv == "GCP"{
+				postInfo.Url = os.Getenv("CD_HOST")+config.GcpDbStatusUrl
+				postInfo.Headers = make(map[string]string)
+				postInfo.Headers["request-secret"] = gcpScannerMetadata.RequestSecret
+				postInfo.Headers["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
+			}
 			data := make(map[string]string)
 			if len(dbs) == 0 {
 				data["isThereADb"] = "false"
@@ -125,11 +144,12 @@ var scanAllCmd = &cobra.Command{
 			}
 			jsonData, err := json.Marshal(data)
 			if err != nil {
-				sentry.CaptureException(fmt.Errorf("error in marshaling: %s",err))
+				sentry.CaptureException(fmt.Errorf("error in marshaling: %s", err))
 				utils.StartCleanup()
 				log.Fatal(err)
 			}
 			postInfo.RequestBody = jsonData
+			sentry.CaptureMessage(fmt.Sprintf("Posting to %s", postInfo.Url))
 			resp, err := postInfo.CreatePostRequest()
 			sentry.CaptureMessage(string(jsonData))
 			if err != nil {
@@ -178,12 +198,12 @@ var scanAllCmd = &cobra.Command{
 					}
 
 					finalScanData["postgresql"] = allresult
-				}else if dbMs == "mongodb" {
+				} else if dbMs == "mongodb" {
 					sentry.CaptureMessage("Starting mongodb scan")
 					log.Info("Scanning mongodb")
 					allresult := make(map[string]interface{})
 					dbNames := database.MongoListDatabases()
-					
+
 					for _, dbName := range dbNames {
 						log.Info(dbName)
 						res, err := database.ScanAllCollectionData(dbName)
@@ -206,21 +226,28 @@ var scanAllCmd = &cobra.Command{
 				log.Fatal(err)
 			}
 
-
 			os.WriteFile("/tmp/piidata.json", jsonData, 0644)
 			sentry.CaptureMessage("DSPM scanning is now complete")
 			var newPostInfo utils.PostInfo
-			newPostInfo.Url = os.Getenv("CD_HOST")+config.CleanupUrl
-			newPostInfo.Headers = make(map[string]string)
 			postData := make(map[string]string)
-			postData["requestSecret"] = scannerMetadata.RequestSecret
-			postData["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
-			postData["dspmScannerInstanceName"] = scannerMetadata.InstanceName
 
+			if cloudEnv == "AWS"{
+				newPostInfo.Url = os.Getenv("CD_HOST") + config.CleanupUrl
+				newPostInfo.Headers = make(map[string]string)
+				postData["requestSecret"] = scannerMetadata.RequestSecret
+				postData["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+				postData["dspmScannerInstanceName"] = scannerMetadata.InstanceName
+			}else if cloudEnv == "GCP"{
+				newPostInfo.Url = os.Getenv("CD_HOST")+config.GcpCleanupUrl
+				newPostInfo.Headers = make(map[string]string)
+				postData["requestSecret"] = gcpScannerMetadata.RequestSecret
+				postData["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
+				postData["dspmScannerInstanceName"] = gcpScannerMetadata.DspmScannerInstanceName
+			}
 			postDataBytes, err := json.Marshal(postData)
-			sentry.CaptureMessage(fmt.Sprintf("Posting to %s",newPostInfo.Url))
-			sentry.CaptureMessage(fmt.Sprintf("Sending data: %s",string(postDataBytes)))
-			
+			sentry.CaptureMessage(fmt.Sprintf("Posting to %s", newPostInfo.Url))
+			sentry.CaptureMessage(fmt.Sprintf("Sending data: %s", string(postDataBytes)))
+
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("final marshaling failed"))
 				utils.StartCleanup()
@@ -228,7 +255,7 @@ var scanAllCmd = &cobra.Command{
 			}
 			newPostInfo.RequestBody = postDataBytes
 			resp, err = newPostInfo.CreatePostRequest()
-			
+
 			if err != nil {
 				sentry.CaptureException(fmt.Errorf("failed to start cleanup task"))
 				utils.StartCleanup()

@@ -31,6 +31,9 @@ type ScannerConfig struct{
 	CollectorUrl    string `toml:"collector_url"`
 	DbStatusUrl		string `toml:"dbstatus_url"`
 	CleanupUrl  	string `toml:"cleanup_url"`
+	GcpDbStatusUrl string `toml:"gcp_dbstatus_url"`
+	GcpCleanupUrl string `toml:"gcp_cleanup_url"`
+	GcpCollectorUrl string `toml:"gcp_collector_url"`
 }
 
 func ReadDetectionRules(path string)*Rules {

@@ -29,3 +29,28 @@ func (metadata *ScannerMetadata) SaveScannerMetadata() error {
 	}
 	return nil
 }
+
+func (metadata* GcpScannerMetadata) SaveScannerMetadata()error{
+	jsonData, err := json.Marshal(metadata)
+	if err != nil {
+		return err
+	}
+	err = os.WriteFile(METADATA_PATH, []byte(jsonData), 0644)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func ReadGcpScannerMetadata() (*GcpScannerMetadata, error) {
+	data, err := os.ReadFile(METADATA_PATH)
+	if err != nil {
+		return nil, err
+	}
+	var gcpScannerMetadata GcpScannerMetadata
+	err = json.Unmarshal(data, &gcpScannerMetadata)
+	if err != nil {
+		return nil, err
+	}
+	return &gcpScannerMetadata, nil
+}

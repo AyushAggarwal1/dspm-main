@@ -100,6 +100,7 @@ type CollectionData map[string][]string
 
 func ScanAllCollectionData(dbName string) (CollectionData, error) {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+	cloudEnv := os.Getenv("CLOUD_ENV")
 	scannerConfigFile := path.Join(configDir, "scanner.toml")
 	config, err := scanner.ReadScannerConfig(scannerConfigFile)
 	if err != nil {
@@ -107,10 +108,6 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 	}
 
 	sampleSize := config.Samplesize
-	scannerMetadata, err := utils.ReadScannerMetadata()
-	if err != nil {
-		return nil, err
-	}
 
 	log.Info("Scanning all the collections")
 	client := connect()
@@ -178,11 +175,27 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 			mongoDataHashmap["databaseServerVersion"] = mongoVersion
 
 			var postInfo utils.PostInfo
-			postInfo.Headers = make(map[string]string)
-			postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
-			postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
-			postInfo.Url = os.Getenv("CD_HOST")+config.CollectorUrl
+			if cloudEnv == "AWS"{
+				scannerMetadata,err := utils.ReadScannerMetadata()
+				if err != nil{
+					return nil,err
+				}
+				postInfo.Headers = make(map[string]string)
+				postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+				postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+				postInfo.Url = os.Getenv("CD_HOST")+config.CollectorUrl
+			}else if cloudEnv == "GCP"{
+				gcpScannerMetadata,err := utils.ReadGcpScannerMetadata()
+				if err != nil{
+					return nil,err
+				}
+				postInfo.Headers = make(map[string]string)
+				postInfo.Headers["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
+				postInfo.Headers["request-secret"] = gcpScannerMetadata.RequestSecret
+				postInfo.Url = os.Getenv("CD_HOST")+config.GcpCollectorUrl
+			}
 			postInfo.RequestBody, _ = json.Marshal(mongoDataHashmap)
+
 			resp, err := postInfo.CreatePostRequest()
 			if err != nil {
 				return nil, err
