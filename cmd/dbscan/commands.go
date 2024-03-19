@@ -54,7 +54,7 @@ func init() {
 	setupCmd.Flags().StringP("instance_scan_info_id","","","Instance scan info id for the current scan")
 	setupCmd.Flags().StringP("instance_name","","","Name of the dspm scanner instance")
 
-	setupGcpCmd.Flags().StringP("computeMachineScanInfoId","","","GCP Compute Machine scan info id")
+	setupGcpCmd.Flags().StringP("instanceScanInfoId","","","GCP Compute Machine scan info id")
 	setupGcpCmd.Flags().StringP("requestSecret","","","Request secret for sending requests to the backend")
 	setupGcpCmd.Flags().StringP("dspmScannerInstanceName","","","Name of the Compute Engine instance")
 

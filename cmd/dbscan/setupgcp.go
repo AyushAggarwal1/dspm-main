@@ -40,11 +40,11 @@ var setupGcpCmd = &cobra.Command{
 		}
 	},
 	PreRun: func(cmd *cobra.Command, args []string) {
-		computeMachineScanInfoId, _ := cmd.Flags().GetString("computeMachineScanInfoId")
+		instanceScanInfoId, _ := cmd.Flags().GetString("instanceScanInfoId")
 		requestSecret, _ := cmd.Flags().GetString("requestSecret")
 		dspmScannerInstanceName,_ := cmd.Flags().GetString("dspmScannerInstanceName")
-		if computeMachineScanInfoId == ""{
-			log.Fatal("computeMachineScanInfoId cannot be empty")
+		if instanceScanInfoId == ""{
+			log.Fatal("instanceScanInfoId cannot be empty")
 		}
 		if requestSecret == ""{
 			log.Fatal("requestSecret cannot be empty")
