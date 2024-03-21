@@ -157,7 +157,7 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 								TableName:   tableName,
 								SchemaName:  schemaName,
 								ColumnName:  key,
-								Value:       valueStr,
+								Value:       utils.MaskString(valueStr),
 							}
 						}
 					}

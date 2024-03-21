@@ -102,6 +102,7 @@ var scanAllCmd = &cobra.Command{
 			finalScanData := make(FinalScanData)
 			var scannerMetadata *utils.ScannerMetadata
 			var gcpScannerMetadata *utils.GcpScannerMetadata
+			var azureScannerMetadata *utils.AzureScannerMetadata
 
 			if cloudEnv == "AWS" {
 				scannerMetadata, err = utils.ReadScannerMetadata()
@@ -117,6 +118,13 @@ var scanAllCmd = &cobra.Command{
 					utils.StartCleanup()
 					log.Fatalf("scanall: %s", err)
 				}
+			} else if cloudEnv == "Azure"{
+				azureScannerMetadata,err = utils.ReadAzureScannerMetadata()
+				if err != nil{
+					sentry.CaptureException(fmt.Errorf("scanall: %s", err))
+					utils.StartCleanup()
+					log.Fatalf("scanall: %s", err)
+				}
 			}
 
 			dbs := dbdetection.DetectAllExistingDatabases()
@@ -125,16 +133,19 @@ var scanAllCmd = &cobra.Command{
 			log.Info(dbStr)
 
 			var postInfo utils.PostInfo
+			postInfo.Headers = make(map[string]string)
 			if cloudEnv == "AWS"{
 				postInfo.Url = os.Getenv("CD_HOST") + config.DbStatusUrl
-				postInfo.Headers = make(map[string]string)
 				postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
 				postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
 			}else if cloudEnv == "GCP"{
 				postInfo.Url = os.Getenv("CD_HOST")+config.GcpDbStatusUrl
-				postInfo.Headers = make(map[string]string)
 				postInfo.Headers["request-secret"] = gcpScannerMetadata.RequestSecret
 				postInfo.Headers["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
+			} else if cloudEnv == "Azure"{
+				postInfo.Url = os.Getenv("CD_HOST")+config.AzureDbStatusUrl
+				postInfo.Headers["request-secret"] = azureScannerMetadata.RequestSecret
+				postInfo.Headers["instanceScanInfoId"] = azureScannerMetadata.InstanceScanInfoId
 			}
 			data := make(map[string]string)
 			if len(dbs) == 0 {
@@ -230,19 +241,22 @@ var scanAllCmd = &cobra.Command{
 			sentry.CaptureMessage("DSPM scanning is now complete")
 			var newPostInfo utils.PostInfo
 			postData := make(map[string]string)
-
+			newPostInfo.Headers = make(map[string]string)
 			if cloudEnv == "AWS"{
 				newPostInfo.Url = os.Getenv("CD_HOST") + config.CleanupUrl
-				newPostInfo.Headers = make(map[string]string)
 				postData["requestSecret"] = scannerMetadata.RequestSecret
 				postData["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
 				postData["dspmScannerInstanceName"] = scannerMetadata.InstanceName
 			}else if cloudEnv == "GCP"{
 				newPostInfo.Url = os.Getenv("CD_HOST")+config.GcpCleanupUrl
-				newPostInfo.Headers = make(map[string]string)
 				postData["requestSecret"] = gcpScannerMetadata.RequestSecret
-				postData["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
+				postData["computeMachineScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
 				postData["dspmScannerInstanceName"] = gcpScannerMetadata.DspmScannerInstanceName
+			}else if cloudEnv == "Azure"{
+				newPostInfo.Url = os.Getenv("CD_HOST")+config.AzureCleanupUrl
+				postData["requestSecret"] = azureScannerMetadata.RequestSecret
+				postData["azureInstanceScanInfoId"] = azureScannerMetadata.InstanceScanInfoId
+				postData["dspmScannerVmName"] = azureScannerMetadata.DspmScannerInstanceName
 			}
 			postDataBytes, err := json.Marshal(postData)
 			sentry.CaptureMessage(fmt.Sprintf("Posting to %s", newPostInfo.Url))

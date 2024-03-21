@@ -191,7 +191,7 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 									TableName:   tableName,
 									SchemaName:  dbName,
 									ColumnName:  key,
-									Value:       valueStr,
+									Value:       utils.MaskString(valueStr),
 								}
 							}
 						}

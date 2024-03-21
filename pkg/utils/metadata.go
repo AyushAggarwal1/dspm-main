@@ -42,6 +42,18 @@ func (metadata* GcpScannerMetadata) SaveScannerMetadata()error{
 	return nil
 }
 
+func (metadata* AzureScannerMetadata) SaveScannerMetadata()error{
+	jsonData, err := json.Marshal(metadata)
+	if err != nil {
+		return err
+	}
+	err = os.WriteFile(METADATA_PATH, []byte(jsonData), 0644)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
 func ReadGcpScannerMetadata() (*GcpScannerMetadata, error) {
 	data, err := os.ReadFile(METADATA_PATH)
 	if err != nil {
@@ -53,4 +65,17 @@ func ReadGcpScannerMetadata() (*GcpScannerMetadata, error) {
 		return nil, err
 	}
 	return &gcpScannerMetadata, nil
+}
+
+func ReadAzureScannerMetadata()(*AzureScannerMetadata,error){
+	data, err := os.ReadFile(METADATA_PATH)
+	if err != nil {
+		return nil, err
+	}
+	var azureScannerMetadata AzureScannerMetadata
+	err = json.Unmarshal(data, &azureScannerMetadata)
+	if err != nil {
+		return nil, err
+	}
+	return &azureScannerMetadata, nil
 }

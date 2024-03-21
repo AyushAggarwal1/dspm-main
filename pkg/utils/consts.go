@@ -18,5 +18,7 @@ type GcpScannerMetadata struct {
 }
 
 type AzureScannerMetadata struct{
-
+	InstanceScanInfoId string `json:"instanceScanInfoId"`
+	RequestSecret string `json:"requestSecret"`
+	DspmScannerInstanceName string `json:"dspmScannerInstanceName"`
 }

@@ -34,6 +34,9 @@ type ScannerConfig struct{
 	GcpDbStatusUrl string `toml:"gcp_dbstatus_url"`
 	GcpCleanupUrl string `toml:"gcp_cleanup_url"`
 	GcpCollectorUrl string `toml:"gcp_collector_url"`
+	AzureDbStatusUrl string `toml:"azure_dbstatus_url"`
+	AzureCleanupUrl string `toml:"azure_cleanup_url"`
+	AzureCollectorUrl string `toml:"azure_collector_url"`
 }
 
 func ReadDetectionRules(path string)*Rules {

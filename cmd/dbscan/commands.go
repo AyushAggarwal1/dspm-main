@@ -40,6 +40,7 @@ func init() {
 	rootCmd.AddCommand(scanK8sCmd)
 	rootCmd.AddCommand(testCmd)
 	rootCmd.AddCommand(setupGcpCmd)
+	rootCmd.AddCommand(setupAzureCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	
@@ -57,6 +58,11 @@ func init() {
 	setupGcpCmd.Flags().StringP("instanceScanInfoId","","","GCP Compute Machine scan info id")
 	setupGcpCmd.Flags().StringP("requestSecret","","","Request secret for sending requests to the backend")
 	setupGcpCmd.Flags().StringP("dspmScannerInstanceName","","","Name of the Compute Engine instance")
+
+	setupAzureCmd.Flags().StringP("instanceScanInfoId","","","Azure Virtual Machine scan info id")
+	setupAzureCmd.Flags().StringP("requestSecret","","","Request secret for sending requests to the backend")
+	setupAzureCmd.Flags().StringP("dspmScannerInstanceName","","","Name of the Virtual Machine")
+
 
 	showPiiData.Flags().StringP("dbms","d","","Specify a database management system (mongodb/mysql/postgresql)")
 	showPiiData.Flags().StringP("dbname","","","Name of the database")

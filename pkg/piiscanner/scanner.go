@@ -5,6 +5,7 @@ import (
 	"regexp"
 
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
+	"github.com/clouddefenseai/dbscanner/pkg/utils"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -23,7 +24,7 @@ func DetectPiiData(data []interface{}, rules *scanner.Rules) []string{
 			
 			if matchStatus{
 				message := rule.Description + "-> "+itemString
-				piiData = append(piiData,itemString)
+				piiData = append(piiData,utils.MaskString(itemString))
 				log.Info(message)
 			}
 		}
