@@ -193,6 +193,15 @@ func ScanAllCollectionData(dbName string) (CollectionData, error) {
 				postInfo.Headers["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
 				postInfo.Headers["request-secret"] = gcpScannerMetadata.RequestSecret
 				postInfo.Url = os.Getenv("CD_HOST")+config.GcpCollectorUrl
+			}else if cloudEnv == "Azure"{
+				azureScannerMetadata,err := utils.ReadAzureScannerMetadata()
+				if err != nil{
+					return nil,err
+				}
+				postInfo.Headers = make(map[string]string)
+				postInfo.Headers["instanceScanInfoId"] = azureScannerMetadata.InstanceScanInfoId
+				postInfo.Headers["request-secret"] = azureScannerMetadata.RequestSecret
+				postInfo.Url = os.Getenv("CD_HOST")+config.AzureCollectorUrl
 			}
 			postInfo.RequestBody, _ = json.Marshal(mongoDataHashmap)
 

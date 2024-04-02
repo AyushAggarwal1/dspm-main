@@ -220,9 +220,20 @@ func ScanAllPostgreSqlTableData(dbName, schemaName string) ([]TableData, error) 
 			postInfo.Headers["instanceScanInfoId"] = gcpScannerMetadata.InstanceScanInfoId
 			postInfo.Headers["request-secret"] = gcpScannerMetadata.RequestSecret
 			postInfo.Url = os.Getenv("CD_HOST")+scannerConfig.GcpCollectorUrl
+		}else if cloudEnv == "Azure"{
+			azureScannerMetadata,err := utils.ReadAzureScannerMetadata()
+			if err != nil{
+				return nil,err
+			}
+			postInfo.Headers = make(map[string]string)
+			postInfo.Headers["request-secret"] = azureScannerMetadata.RequestSecret
+			postInfo.Headers["instanceScanInfoId"] = azureScannerMetadata.InstanceScanInfoId
+			postInfo.Url = os.Getenv("CD_HOST")+scannerConfig.AzureCollectorUrl
 		}
+		log.Info("Headers are ",postInfo.Headers)
+		log.Info("Posting to ",postInfo.Url)
 		postInfo.RequestBody = x
-		log.Info("Posting ", string(x))
+		log.Info("Posting data ", string(x))
 		resp, err := postInfo.CreatePostRequest()
 		if err != nil {
 			log.Error(err)

@@ -242,6 +242,7 @@ var scanAllCmd = &cobra.Command{
 			var newPostInfo utils.PostInfo
 			postData := make(map[string]string)
 			newPostInfo.Headers = make(map[string]string)
+			log.Info("Starting cleanup")
 			if cloudEnv == "AWS"{
 				newPostInfo.Url = os.Getenv("CD_HOST") + config.CleanupUrl
 				postData["requestSecret"] = scannerMetadata.RequestSecret
