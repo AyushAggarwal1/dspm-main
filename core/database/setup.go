@@ -311,16 +311,3 @@ func SetupDatabases() error{
 	}
 	return nil
 }
-
-/*
-Today while doing some research for improving the oracle DSPM scan. I found that it 
-can run in two modes: the first one is as a container db and the other: as a non 
-container db. Before today, I was assuming it to be a non container db,because I was not familiar with
-it. I read that non container dbs have been deprecated since version 12c. The current 
-version is 23c. Here, container doesn't mean a docker container but a container in 
-multitenant database architecture. I updated the existing
-code for oracle for supporting container databases. After that I figured out a solution
-for the problem of reading ORACLE_SID env var as root. What I'm doing is, I'm reading the
-file /etc/passwd to find out all the users and after that for each user, I'm reading
-the .bash_profile script for retrieving the value of ORACLE_SID env var.
-*/
