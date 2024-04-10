@@ -21,40 +21,6 @@ type OracleDbCredentials struct {
 	Sid      string // for example PDB1 , PDB2 ,etc. for container dbs, and XE for express edition
 }
 
-var systemSchemaNames = []string{
-	"SYS",
-	"AUDSYS",
-	"SYSTEM",
-	"SYSBACKUP",
-	"SYSDG",
-	"SYSKM",
-	"SYSRAC",
-	"OUTLN",
-	"GSMADMIN_INTERNAL",
-	"GSMUSER",
-	"GSMROOTUSER",
-	"DIP",
-	"XS$NULL",
-	"REMOTE_SCHEDULER_AGENT",
-	"DBSFWUSER",
-	"ORACLE_OCM",
-	"SYS$UMF",
-	"DGPDB_INT",
-	"DBSNMP",
-	"APPQOSSYS",
-	"GSMCATUSER",
-	"GGSYS",
-	"XDB",
-	"ANONYMOUS",
-	"CTXSYS",
-	"DVSYS",
-	"MDSYS",
-	"MDDATA",
-	"LBACSYS",
-	"DVF",
-	"OPS$ORACLE",
-}
-
 func ConnectToOracleDb(pdbName string) (*sql.DB, error) {
 	var creds OracleDbCredentials
 	creds.Username = "SYS"
