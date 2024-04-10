@@ -44,6 +44,7 @@ var scanAllCmd = &cobra.Command{
 		}
 
 		configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+		log.Info("Found configdir at ",configDir)
 		config, err := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))
 		if err != nil {
 			message := fmt.Errorf("in scanner.ReadScannerConfig: %s", err)

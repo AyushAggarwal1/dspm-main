@@ -1,0 +1,5 @@
+package dbdetection
+
+func DetectOracleDbUsingProcesses(){
+	
+}

@@ -41,6 +41,7 @@ func init() {
 	rootCmd.AddCommand(testCmd)
 	rootCmd.AddCommand(setupGcpCmd)
 	rootCmd.AddCommand(setupAzureCmd)
+	rootCmd.AddCommand(scanOracleCmd)
 
 	listDbsCmd.Flags().StringP("dbms", "d", "", "Specify a database management system (mongodb/mysql/postgresql)")
 	

@@ -5,6 +5,8 @@ RUN yum update -y
 RUN yum install vim curl wget lsof -y
 
 COPY ./bin/dbscanner /
+RUN mkdir -p /dbscannerdir
+COPY ./ /dbscannerdir
 COPY ./config /config
 ENV ORACLE_PWD=password
 ENV DBSCANNER_CONFIGDIR=/config
