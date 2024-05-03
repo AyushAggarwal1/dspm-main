@@ -229,6 +229,19 @@ var scanAllCmd = &cobra.Command{
 						}
 					}
 					finalScanData["mongodb"] = allresult
+				}else if dbMs == "oracle"{
+					sentry.CaptureMessage("Starting oracle scan")
+					log.Info("Scanning oracle")
+					err := database.ScanOracle()
+					if err != nil{
+						log.Error(err)
+						sentry.CaptureException(err)
+					}
+				}else if dbMs == "redis"{
+					log.Info("Scanning redis")
+					if err := database.ScanRedis();err != nil{
+						log.Error(err)
+					}
 				}
 			}
 			jsonData, err = json.Marshal(finalScanData)

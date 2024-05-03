@@ -23,14 +23,12 @@ func GetMongoDbVersion(client* mongo.Client)(string,error){
 }
 
 func GetMysqlVersion(db* gorm.DB)(string,error){
-	var result struct{
-		Version string
-	}
+	var result string
 	tx := db.Raw("SELECT VERSION();").Scan(&result)
 	if tx.Error != nil{
 		return "",tx.Error
 	}
-	return result.Version,nil
+	return result,nil
 }
 
 func GetPostgresVersion(db* gorm.DB)(string,error){

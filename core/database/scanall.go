@@ -37,7 +37,9 @@ func ScanAllDatabases() {
 			for _, dbName := range dbNames {
 				ScanAllMySQLTableData(dbName, nil)
 			}
-		} else {
+		} else if db == "oracle"{
+
+		}else {
 			log.Warn(db, " is not supported")
 		}
 	}

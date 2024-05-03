@@ -154,6 +154,7 @@ func ScanAllMySQLTableData(dbName string, creds *DbCreds) (interface{}, error) {
 	}
 
 	mysqlVersion,err := GetMysqlVersion(db)
+	log.Info("Found mysql version as ",mysqlVersion)
 	if err != nil{
 		return nil,err
 	}
