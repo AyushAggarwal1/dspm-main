@@ -6,10 +6,19 @@ import (
 	"path"
 
 	"github.com/clouddefenseai/dbscanner/cmd/scanner"
+	"github.com/getsentry/sentry-go"
 	log "github.com/sirupsen/logrus"
 )
 
 func StartCleanup() {
+	err := sentry.Init(sentry.ClientOptions{
+		Dsn:              "https://dd1b78ec77b5b8552ddb39550cb341c7@o1164134.ingest.us.sentry.io/4506859192254464",
+		TracesSampleRate: 1.0,
+	})
+	if err != nil {
+		log.Fatalf("sentry.Init: %s", err)
+	}
+	sentry.CaptureMessage("Starting cleanup")
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
 	cloudEnv := os.Getenv("CLOUD_ENV")
 	config, err := scanner.ReadScannerConfig(path.Join(configDir, "scanner.toml"))

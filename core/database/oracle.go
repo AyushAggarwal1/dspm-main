@@ -1,7 +1,10 @@
 package database
 
 import (
+	"crypto/md5"
 	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path"
@@ -152,7 +155,7 @@ func ScanOracle() error {
 			for _, tableName := range tables {
 				message := fmt.Sprintf("Starting PIIdata Scan for PDB: %s | User: %s | Table: %s", pdbName, userName, tableName)
 				log.Info(message)
-				if err = scanPiiData(db, userName, tableName); err != nil {
+				if err = scanPiiData(db, pdbName, userName, tableName); err != nil {
 					log.Error(err)
 				}
 			}
@@ -162,41 +165,121 @@ func ScanOracle() error {
 	return nil
 }
 
-func scanPiiData(db *sql.DB, userName, tableName string) error {
+func scanPiiData(db *sql.DB, pdbName, userName, tableName string) error {
 	configDir := os.Getenv("DBSCANNER_CONFIGDIR")
+	cloudEnv := os.Getenv("CLOUD_ENV")
 	rulesPath := path.Join(configDir, "rules.toml")
 	rules := scanner.ReadDetectionRules(rulesPath)
+	scannerPath := path.Join(configDir, "scanner.toml")
+	scannerConfig, err := scanner.ReadScannerConfig(scannerPath)
+	if err != nil {
+		return err
+	}
+	rowCounter := scannerConfig.RowCounter
+	samplingCounter := scannerConfig.SamplingCounter
+	query := fmt.Sprintf("SELECT * FROM (SELECT * FROM %s.%s ORDER BY DBMS_RANDOM.value) WHERE rownum <= %d", userName, tableName, rowCounter)
+	dataMap := make(map[string]PiiData)
 
-	query := fmt.Sprintf("SELECT * FROM %s.%s", userName, tableName)
-	log.Info(query)
-	rows, err := db.Query(query)
-	if err != nil {
-		return err
-	}
-	columnNames, err := rows.Columns()
-	if err != nil {
-		return err
-	}
-	scanArgs := make([]interface{},len(columnNames))
-	values := make([]string,len(columnNames))
-	for i := range values {
-        scanArgs[i] = &values[i]
-    }
-	for rows.Next() {
-		err := rows.Scan(scanArgs...)
-		if err != nil{
+	for i := 0; i < samplingCounter; i++ {
+		rows, err := db.Query(query)
+		if err != nil {
 			return err
 		}
-	}
-	for _,value := range values{
-		matchingRule := piiscanner.DetectPiiString(value, rules)
-		if matchingRule != nil{
-			maskedString := utils.MaskString(value)
-			log.Info(maskedString)
+		defer rows.Close() // Make sure to close the rows when done
+
+		columnNames, err := rows.Columns()
+		if err != nil {
+			return err
+		}
+
+		scanArgs := make([]interface{}, len(columnNames))
+		values := make([]interface{}, len(columnNames))
+
+		for i := range values {
+			var v interface{}
+			scanArgs[i] = &v
+			values[i] = &v
+		}
+
+		for rows.Next() {
+			err := rows.Scan(values...)
+			if err != nil {
+				return err
+			}
+			for i, col := range columnNames {
+				if values[i] != nil {
+					val := fmt.Sprintf("%v", *values[i].(*interface{}))
+					matchingRule := piiscanner.DetectPiiString(val, rules)
+					if matchingRule != nil {
+						keyValueStr := fmt.Sprintf("%s_%s", col, val)
+						md5Sum := md5.Sum([]byte(keyValueStr))
+						md5Hash := hex.EncodeToString(md5Sum[:])
+						dataMap[md5Hash] = PiiData{
+							Description: matchingRule.Description,
+							TableName:   tableName,
+							SchemaName:  pdbName,
+							ColumnName:  col,
+							Value:       utils.MaskString(val),
+						}
+					}
+				}
+			}
 		}
 	}
+	columnData := make(ColumnData)
+	for _, piiData := range dataMap {
+		log.Info("----------------------------------------------------------")
+		message := fmt.Sprintf("In the column %s of %s.%s", piiData.ColumnName, piiData.SchemaName, piiData.TableName)
+		log.Info(message)
+		log.Info(piiData.Description, " : ", piiData.Value)
+		log.Info("----------------------------------------------------------")
+		if len(piiData.Value) != 0 {
+			columnData[piiData.ColumnName] = append(columnData[piiData.ColumnName], piiData.Value)
+		}
+	}
+	if len(columnData) == 0 {
+		return nil
+	}
+	oracleDataHashmap := make(map[string]interface{})
+	oracleDataHashmap["databaseType"] = "oracle"
+	oracleDataHashmap["databaseName"] = userName
+	oracleDataHashmap["tableName"] = tableName
+	oracleDataHashmap["schemaName"] = pdbName
+	oracleDataHashmap["piiData"] = columnData
+	oracleDataHashmap["databaseServerVersion"] = "21-c"
+	x, err := json.Marshal(oracleDataHashmap)
+	if err != nil {
+		log.Error(err)
+		return fmt.Errorf("JSON marshal failed: %s", err)
+	}
+
+	log.Info("Posting data ", string(x))
+	var postInfo utils.PostInfo
+	if cloudEnv == "AWS" {
+		scannerMetadata, err := utils.ReadScannerMetadata()
+		if err != nil {
+			log.Error(err)
+			return err
+		}
+		postInfo.Headers = make(map[string]string)
+		postInfo.Headers["instanceScanInfoId"] = scannerMetadata.InstanceScanInfoId
+		postInfo.Headers["request-secret"] = scannerMetadata.RequestSecret
+		postInfo.Url = os.Getenv("CD_HOST") + scannerConfig.CollectorUrl
+		log.Info("Headers are ", postInfo.Headers)
+		log.Info("Posting to ", postInfo.Url)
+		postInfo.RequestBody = x
+		resp, err := postInfo.CreatePostRequest()
+		if err != nil {
+			log.Error(err)
+			return fmt.Errorf("failed to send post request: %s", err)
+		}
+		defer resp.Body.Close()
+		log.Info(resp.StatusCode)
+	}
+
 	return nil
 }
+
 func (creds *OracleDbCredentials) ConnectToOracleDbUsingCredentials(pdbName string) (*sql.DB, error) {
 	var connectionString string
 	if pdbName == "" {
