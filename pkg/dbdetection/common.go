@@ -40,8 +40,8 @@ func DetectAllExistingDatabases()[]string{
 	mysqlStatus := DetectMySql()
 	postgreSqlStatus := DetectPostgreSql()
 	mongodbStatus := DetectMongo()
-	oracleStatus := DetectOracleInstallation()
-	redisStatus := DetectRedis()
+	// oracleStatus := DetectOracleInstallation()
+	// redisStatus := DetectRedis()
 
 	if mysqlStatus{
 		dbs = append(dbs,"mysql")
@@ -52,11 +52,11 @@ func DetectAllExistingDatabases()[]string{
 	if mongodbStatus{
 		dbs = append(dbs,"mongodb")
 	}
-	if oracleStatus{
-		dbs = append(dbs,"oracle")
-	}
-	if redisStatus{
-		dbs = append(dbs,"redis")
-	}
+	// if oracleStatus{
+	// 	dbs = append(dbs,"oracle")
+	// }
+	// if redisStatus{
+	// 	dbs = append(dbs,"redis")
+	// }
 	return dbs
 }

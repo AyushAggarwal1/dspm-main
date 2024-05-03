@@ -386,15 +386,16 @@ func SetupDatabases() error {
 				log.Info(message)
 				sentry.CaptureMessage(message)
 			}
-		} else if dbName == "oracle" {
-			err := SetupOracleSql()
-			if err != nil {
-				message := fmt.Errorf("SetupDatabase(oracle): %s", err)
-				log.Error(message)
-				sentry.CaptureException(message)
-				return message
-			}
-		}
+		} 
+		// else if dbName == "oracle" {
+		// 	err := SetupOracleSql()
+		// 	if err != nil {
+		// 		message := fmt.Errorf("SetupDatabase(oracle): %s", err)
+		// 		log.Error(message)
+		// 		sentry.CaptureException(message)
+		// 		return message
+		// 	}
+		// }
 	}
 	return nil
 }
