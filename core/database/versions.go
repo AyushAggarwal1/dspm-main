@@ -8,36 +8,36 @@ import (
 	"gorm.io/gorm"
 )
 
-func GetMongoDbVersion(client* mongo.Client)(string,error){
+func GetMongoDbVersion(client *mongo.Client) (string, error) {
 	var result struct {
-        Version string `bson:"version"`
-    }
-	err := client.Database("admin").RunCommand(context.Background(),bson.D{{
-		Key:"serverStatus",
-		Value:1,
+		Version string `bson:"version"`
+	}
+	err := client.Database("admin").RunCommand(context.Background(), bson.D{{
+		Key:   "serverStatus",
+		Value: 1,
 	}}).Decode(&result)
-	if err != nil{
-		return "",err
+	if err != nil {
+		return "", err
 	}
-	return result.Version,nil
+	return result.Version, nil
 }
 
-func GetMysqlVersion(db* gorm.DB)(string,error){
+func GetMysqlVersion(db *gorm.DB) (string, error) {
 	var result string
-	tx := db.Raw("SELECT VERSION();").Scan(&result)
-	if tx.Error != nil{
-		return "",tx.Error
+	tx := db.Raw("SELECT VERSION() as version;").Scan(&result)
+	if tx.Error != nil {
+		return "", tx.Error
 	}
-	return result,nil
+	return result, nil
 }
 
-func GetPostgresVersion(db* gorm.DB)(string,error){
-	var result struct{
+func GetPostgresVersion(db *gorm.DB) (string, error) {
+	var result struct {
 		Version string
 	}
 	tx := db.Raw("SELECT VERSION();").Scan(&result)
-	if tx.Error != nil{
-		return "",tx.Error
+	if tx.Error != nil {
+		return "", tx.Error
 	}
-	return result.Version,nil
+	return result.Version, nil
 }
